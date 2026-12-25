@@ -1,7 +1,5 @@
 import { fmtSV } from './util.js';
 import { RANKS, ENDINGS } from './data/quips.js';
-import { SKILLS } from './skills.js';
-import { RARITY } from './data/perks.js';
 import { JOBS, HATS, GOALS } from './data/career.js';
 import { submitScore, fetchBoard, cleanName, savedName, savedTeam, MAX_NAME } from './leaderboard.js';
 import { ReviewCard, reviewText } from './review.js';
@@ -18,8 +16,8 @@ export class Screens {
   constructor(g) {
     this.g = g;
     this.on = {
-      howopen: () => this.showHow(0, g.state === 'paused' ? 'pause' : 'title'),
-      how: (arg) => this.howAction(arg),
+      howopen: () => this.showHow(g.state === 'paused' ? 'pause' : 'title'),
+      how: () => this.howDone(),
       title: () => this.showTitle(),
       standup: () => this.showStandup(),
       file: () => this.showFile(),
@@ -137,8 +135,7 @@ export class Screens {
     this.hud.classList.add('hidden');
     const day = today(), pol = policyFor(day), job = jobFor(day), done = dailyResult(day);
     const intro = `<h2>${pol.name}</h2><p>${pol.memo}</p>
-      <ul class="terms"><li><b>Today’s policy:</b> ${pol.rule}</li><li><b>Today you are:</b> ${job.name}. ${job.plus} ${job.minus}</li>
-      <li>Everyone gets the same office, the same perks and one attempt that counts.</li></ul>`;
+      <ul class="terms"><li><b>Today’s policy:</b> ${pol.rule}</li><li><b>Today you are:</b> ${job.name}. ${job.plus} ${job.minus}</li></ul><p>Same run for everyone. One attempt counts.</p>`;
     const body = done
       ? `${intro}<pre class="result">${dailyText(done)}</pre>
         <div class="acts"><button class="btn" data-act="copyday">${this.g.touch ? 'Share result' : 'Copy result'}</button><button class="btn plain" data-act="daily">Practice it again</button></div>
@@ -153,7 +150,7 @@ export class Screens {
     this.hud.classList.add('hidden');
     const c = this.g.challenge;
     this.show(`${this.memo('You', esc(c.name), 'Your performance', `<h2>${esc(c.name)} scored ${fmtNum(c.score)}.</h2>
-      <p>They believe you cannot beat it. You will get the same office, the same perks on offer and the same job.</p>
+      <p>Same run, same perks. Beat it.</p>
       <ul class="terms"><li><b>Job:</b> ${c.job.name}. ${c.job.plus} ${c.job.minus}</li>${c.policy ? `<li><b>Policy:</b> ${c.policy.rule}</li>` : ''}</ul>
       <div class="acts"><button class="btn big" data-act="accept">Accept</button></div>`)}<button class="link" data-act="title">Decline politely</button>`, 'paper');
   }
@@ -226,38 +223,16 @@ export class Screens {
   perkList() {
     const owned = this.g.perks.owned;
     if (!owned.length) return '';
-    return `<div class="perklist"><h2>Your benefits</h2>${owned.map((p) => `<div class="${p.rarity}">${icon(p.icon)}<span><b>${p.name}</b> ${p.desc}${p.catch ? ` <em>${p.catch}</em>` : ''}</span></div>`).join('')}</div>`;
+    return `<div class="perklist"><h2>Your benefits</h2>${owned.map((p) => `<div class="${p.rarity}">${icon(p.icon)}<span><b>${p.name}</b> ${p.desc}${p.catch ? `. <em>${p.catch}</em>` : ''} <q>${p.quip}</q></span></div>`).join('')}</div>`;
   }
 
-  // --- Drafts: benefits forms in white, canary, goldenrod, and pink for the ones that hurt ---
-  showDraft(d, hand, rerolls) {
+  // --- Promotions: three forms, a few words each, one tap ---
+  showDraft(d, hand) {
     this.kind = 'draft';
-    const cards = hand.map((p, i) => `<button type="button" class="perk ${p.rarity}" data-act="perk" data-arg="${i}" style="--i:${i}">
-        <span class="p-rar">${RARITY[p.rarity].label}</span>
-        ${icon(p.icon)}
-        <span class="p-body"><b>${p.name}</b><span class="p-desc">${p.desc}</span>${p.catch ? `<span class="p-catch">${p.catch}</span>` : ''}<span class="p-quip">${p.quip}</span></span>
-        ${this.g.touch ? '' : `<kbd>${i + 1}</kbd>`}
-      </button>`).join('');
-    this.show(`<div class="draft">
-      <div class="d-head"><span class="stamp">${d.kicker}</span><div><h1>${d.title}</h1><p class="tag">${d.sub}</p></div></div>
-      <h2>Choose one benefit for this run</h2>
-      <div class="hand">${cards}</div>
-      ${rerolls > 0 ? `<button class="btn plain small" data-act="reroll">Negotiate for new options${this.g.touch ? '' : ' (R)'}</button>` : '<p class="d-note">Negotiations are closed.</p>'}
-    </div>`, 'desk');
-  }
-
-  showSkills(left) {
-    this.kind = 'draft';
-    const cards = left.map((s, i) => `<button type="button" class="perk skillcard" data-act="perk" data-arg="${i}" style="--i:${i}">
-        ${icon(s.icon)}
-        <span class="p-body"><b>${s.name}</b><span class="p-desc">${s.short}</span></span>
-        ${this.g.touch ? '' : `<kbd>${i + 1}</kbd>`}
-      </button>`).join('');
-    this.show(`<div class="draft">
-      <div class="d-head"><span class="stamp blue">TRAINING</span><div><h1>Choose a skill to learn</h1>
-      <p class="tag">${this.g.touch ? 'Use it any time: hold Skills, slide and let go.' : 'Use it any time with its key, or hold E.'}</p></div></div>
-      <div class="hand skills" style="--n:${left.length}">${cards}</div>
-    </div>`, 'desk');
+    const cards = hand.map((p, i) => `<button type="button" class="perk ${p.rarity || 'skillcard'}" data-act="perk" data-arg="${i}" style="--i:${i}">
+        ${icon(p.icon)}<span class="p-body"><b>${p.name}</b><span class="p-desc">${p.short || p.desc}</span>${p.catch ? `<span class="p-catch">${p.catch}</span>` : ''}</span>
+        ${this.g.touch ? '' : `<kbd>${i + 1}</kbd>`}</button>`).join('');
+    this.show(`<div class="draft"><div class="d-head"><span class="stamp">${d.kicker}</span><h1>${d.title}</h1></div><div class="hand">${cards}</div></div>`, 'desk');
   }
 
   // APPROVED lands on the one you chose and the others are filed.
@@ -273,10 +248,9 @@ export class Screens {
     this.kind = 'offer';
     const e = this.g.economy, now = (this.offered = e.score('win').total), target = Math.round(e.sv) + 1500 * (e.quarter + 1);
     this.show(`<div class="memo offer"><h1>Separation Agreement</h1><span class="stamp">Quarter survived</span>
-      <p>The Chief Vision Officer is leaving to “spend more time with his podcast”. You beat the quarter. Now choose.</p>
-      <div class="choices"><div><h2>Take the package</h2><p class="amount">${fmtNum(now)}</p><p>Guaranteed. Includes a ${fmtNum(e.lastBonus)}-point bonus for this quarter.</p><button class="btn" data-act="cashout">Cash out</button></div>
+      <div class="choices"><div><h2>Take the package</h2><p class="amount">${fmtNum(now)}</p><p>Guaranteed.</p><button class="btn" data-act="cashout">Cash out</button></div>
       <div><h2>Stay one more quarter</h2><p class="amount">+${fmtNum(500 * 2 ** (e.quarter + 1))}<small> bonus</small></p>
-      <p>Reach ${fmtSV(target)} and win again. Fail and you leave with <b>${fmtNum(Math.floor(e.sv / 2))}</b>.</p><button class="btn red" data-act="gamble">Risk it</button></div></div></div>`, 'paper wide');
+      <p>Reach ${fmtSV(target)}. Fail and keep only <b>${fmtNum(Math.floor(e.sv / 2))}</b>.</p><button class="btn red" data-act="gamble">Risk it</button></div></div></div>`, 'paper wide');
   }
 
   // --- Tutorial ---
@@ -284,62 +258,25 @@ export class Screens {
     if (this.kind === 'title') this.on.begin();
     else if (this.kind === 'standup') this.on.daily();
     else if (this.kind === 'challenge') this.on.accept();
-    else if (this.kind === 'how') this.on.how('next');
+    else if (this.kind === 'how') this.on.how();
   }
 
-  steps() {
-    const t = this.g.touch;
-    // A little scene: you, the attack, and someone near or far. Below it, the button that does it.
-    const demo = (dist, ic, name, mouse, click) => `<div class="demo"><div class="scene ${dist}">${icon('you')}<em>${icon(ic)}</em>${icon('them')}</div>
-      <div class="demo-btn">${t ? `${icon(ic)} ${name}` : `${icon(mouse)} ${click}`}</div></div>`;
-    return [
-      {
-        title: 'How to move',
-        art: t ? '<div class="mock-stick"><i>▲</i><i>▼</i><i>◀</i><i>▶</i><div class="knob"></div></div>' : '<div class="keys"><kbd>W</kbd><div><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div></div>',
-        text: t ? 'Drag your <b>left thumb</b> on the left side of the screen, or use the joystick at the bottom left.' : 'Walk with <b>W A S D</b>. Turn the camera with the <b>← →</b> arrow keys.',
-      },
-      {
-        title: 'Up close? Hard No',
-        art: demo('close', 'no', 'Hard No', 'mouseL', 'Left click'),
-        text: (t ? 'Hold <b>Hard No</b>' : 'Hold <b>left click</b>') + ' to lunge at people next to you and shove them back. It aims for you.',
-      },
-      {
-        title: 'Far away? Reply-All',
-        art: demo('far', 'mail', 'Reply-All', 'mouseR', 'Right click'),
-        text: (t ? 'Hold <b>Reply-All</b>' : 'Hold <b>right click</b>') + ' to email people across the room. It also hits everyone standing near them.',
-      },
-      {
-        title: 'Skills',
-        art: `<div class="chips">${SKILLS.map((a) => icon(a.icon)).join('')}</div>`,
-        text: t ? 'Every promotion gives you a skill. <b>Hold Skills</b>, slide to one and let go. The game nearly stops while you choose.' : 'Every promotion gives you a skill. Use them with <b>J K L U I</b>, or <b>hold E</b> to slow the game and choose with the mouse.',
-      },
-      {
-        title: 'Reduce burnout',
-        art: `<div class="burn-art"><div class="candle"><div class="wax" style="width:56%"><i></i><i></i></div></div>${icon('espresso')}</div>`,
-        text: 'You are burning the candle at both ends. Every hit makes it shorter. Stand next to a <b>coffee machine</b> to get some back, or stay out of trouble for a few seconds.',
-      },
-    ];
-  }
-
-  // `then` is where to go afterwards: 'start' (begin the game), 'pause' or 'title'.
-  showHow(step, then) {
+  // Everything you need on one page, mostly pictures. `then` is where to go afterwards: 'start', 'pause' or 'title'.
+  showHow(then) {
     this.kind = 'how';
-    this.howStep = step;
     this.howThen = then;
-    const steps = this.steps(), st = steps[step], last = step === steps.length - 1;
-    this.show(`<div class="how"><div class="how-top"><span>Employee handbook</span><span>Page ${step + 1} of ${steps.length}</span></div>
-      <div class="how-art">${st.art}</div><h1>${st.title}</h1><p class="how-text">${st.text}</p>
-      <div class="acts">${step > 0 ? '<button class="btn plain" data-act="how" data-arg="back">Back</button>' : ''}
-      <button class="btn" data-act="how" data-arg="next">${last ? (then === 'start' ? 'Start working' : 'Got it') : 'Next'}</button></div></div>`, 'paper');
+    const t = this.g.touch;
+    const scene = (dist, ic) => `<div class="scene ${dist}">${icon('you')}<em>${icon(ic)}</em>${icon('them')}</div>`;
+    const tile = (art, what, how) => `<div class="tile"><div class="t-art">${art}</div><b>${what}</b><span>${how}</span></div>`;
+    this.show(`<div class="how"><div class="tiles">
+      ${tile(t ? '<div class="mock-stick"><i>▲</i><i>▼</i><i>◀</i><i>▶</i><div class="knob"></div></div>' : '<div class="keys"><kbd>W</kbd><div><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div></div>', 'Move', t ? 'Left thumb' : 'W A S D')}
+      ${tile(scene('close', 'no'), 'Close: Hard No', t ? 'Hold the hand' : 'Hold left click')}
+      ${tile(scene('far', 'mail'), 'Far: Reply-All', t ? 'Hold the envelope' : 'Hold right click')}
+      ${tile(`<div class="burn-art"><div class="candle"><div class="wax"><i></i><i></i></div></div>${icon('espresso')}</div>`, 'Burning out?', 'Find coffee')}
+      </div><button class="btn big" data-act="how">${then === 'start' ? 'Start working' : 'Got it'}</button></div>`, 'paper');
   }
 
-  howAction(arg) {
-    const n = this.steps().length;
-    this.g.audio.sfx('paper');
-    if (arg === 'back') return this.showHow(Math.max(0, this.howStep - 1), this.howThen);
-    if (arg === 'next' && this.howStep < n - 1) return this.showHow(this.howStep + 1, this.howThen);
-    // The tutorial cannot be skipped: it only finishes from "next" on the last step.
-    if (arg !== 'next') return;
+  howDone() {
     if (this.howThen === 'start') {
       this.g.taught = true;
       this.on.start();
@@ -377,7 +314,7 @@ export class Screens {
     const daily = run.day && `<div class="slip"><pre class="result">${dailyText({ day: run.day, score: sc.total, marks: eco.marks, kind })}</pre>${run.practice
       ? `<p>Practice run. Your official result today is ${points(dailyResult()?.score ?? sc.total)}.</p>`
       : `<button class="btn small" type="button" data-act="copyday">${this.g.touch ? 'Share result' : 'Copy result'}</button>`}</div>`;
-    this.show(`<div class="end"><div class="end-head"><h1>${e.title}</h1><p class="tag">${e.sub}</p></div>
+    this.show(`<div class="end"><div class="end-head"><h1>${e.title}</h1></div>
       <div class="end-card">${this.reviewHtml(savedName())}</div>
       <div class="end-side"><div class="scorebox"><small>Final score</small><b>${fmtNum(sc.total)}</b><span>${parts.join(', ')}</span></div>
       <p class="near">${this.nearMiss(kind, sc.total, best)}</p>

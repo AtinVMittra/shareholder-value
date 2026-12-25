@@ -122,7 +122,6 @@ export class Enemy {
       this.allyT -= dt;
       this.allyRing.rotation.z += dt * 3;
       if (this.allyT <= 0) {
-        g.hud.toast(`${cfg.name} has left to "pursue other opportunities".`);
         this.retire();
         return;
       }

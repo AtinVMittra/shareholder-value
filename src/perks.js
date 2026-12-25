@@ -4,20 +4,18 @@ import { SKILLS } from './skills.js';
 import { rand } from './util.js';
 
 const HAND = 3;
-const REROLLS = 1;
 const OPEN_DELAY = 0.55; // a beat after the promotion, so the last hit lands before the menu opens
-const CLICK_GUARD = 450; // ms the cards ignore input, so a frantic click cannot pick one by accident
+const CLICK_GUARD = 350; // ms the cards ignore input, so a frantic click cannot pick one by accident
 
-// Promotion drafts: pick 1 of 3 perks at every promotion and mini-boss. Other systems ask this class for their modifiers.
+// One quick choice at every promotion: 1 of 3 skills or 1 of 3 perks, never both. Other systems ask this class for their modifiers.
 export class Perks {
   constructor(g) {
     this.g = g;
     this.owned = []; // perk objects, in the order they were picked
     this.ids = new Set();
     this.queue = []; // drafts waiting to be shown
-    this.mode = 'perk'; // which draft screen is up: perk | skill | cheer
+    this.mode = 'perk'; // which draft screen is up: perk | skill
     this.hand = [];
-    this.rerolls = REROLLS;
     this.delay = 0;
     this.openedAt = 0;
     this.attacks = 0;
@@ -33,7 +31,7 @@ export class Perks {
   }
 
   // --- Drafting ---
-  // draft: { kicker, title, sub, skill }. With `skill`, choosing a skill follows the perk.
+  // draft: { kicker, title, skill }. With `skill`, the choice is a skill instead of a perk.
   offer(draft) {
     if (!this.queue.length) this.delay = OPEN_DELAY;
     this.queue.push(draft);
@@ -45,12 +43,10 @@ export class Perks {
     // Shared runs only deal perks everyone has, so nobody starts a standup or a challenge ahead.
     const have = (p) => !p.goal || (!run.shared && career.met(p.goal));
     const pool = PERKS.filter((p) => have(p) && !this.ids.has(p.id) && !(p.not || []).some((id) => this.ids.has(id)) && (!p.needsSkill || skills));
-    const last = new Set(this.hand.map((p) => p.id)); // a reroll should show something new
     const hand = [];
     while (hand.length < HAND) {
       const ok = (p) => !hand.includes(p) && !(p.rarity === 'cursed' && hand.some((h) => h.rarity === 'cursed'));
-      let from = pool.filter((p) => ok(p) && !last.has(p.id));
-      if (!from.length) from = pool.filter(ok);
+      const from = pool.filter(ok);
       if (!from.length) break;
       let r = run.rand('perks') * from.reduce((s, p) => s + RARITY[p.rarity].weight, 0);
       hand.push(from.find((p) => (r -= RARITY[p.rarity].weight) <= 0) || from[from.length - 1]);
@@ -59,28 +55,18 @@ export class Perks {
   }
 
   open() {
-    const g = this.g;
-    this.hand = [];
+    const g = this.g, d = this.queue[0];
+    this.left = SKILLS.filter((s) => !g.skills.unlocked.has(s.id)).map((s) => [g.run.rand('skills'), s]).sort((a, b) => a[0] - b[0]).slice(0, HAND).map((x) => x[1]);
+    this.mode = d.skill && this.left.length ? 'skill' : 'perk';
     this.deal();
-    if (!this.hand.length) return this.next();
     g.clearInput();
     g.state = 'draft';
-    this.mode = 'perk';
     this.openedAt = performance.now();
-    g.hud.showDraft(this.queue[0], this.hand, this.rerolls);
+    g.hud.showDraft(d, this.mode === 'skill' ? this.left : this.hand);
   }
 
   ready() {
     return this.g.state === 'draft' && performance.now() - this.openedAt > CLICK_GUARD;
-  }
-
-  reroll() {
-    if (this.mode !== 'perk' || this.picking || !this.ready() || this.rerolls <= 0) return;
-    this.rerolls--;
-    this.deal();
-    this.openedAt = performance.now();
-    this.g.audio.sfx('select');
-    this.g.hud.showDraft(this.queue[0], this.hand, this.rerolls);
   }
 
   choose(i) {
@@ -90,30 +76,19 @@ export class Perks {
     if (!p || this.picking || !this.ready()) return;
     this.g.audio.sfx('stamp');
     this.grant(p);
-    this.stampThen(i, () => this.next());
-  }
-
-  // After the perk: a promotion also comes with a skill.
-  next() {
-    const g = this.g;
-    this.left = SKILLS.filter((s) => !g.skills.unlocked.has(s.id));
-    if (!this.queue[0]?.skill || !this.left.length) return this.finish();
-    g.clearInput();
-    g.state = 'draft';
-    this.mode = 'skill';
-    this.openedAt = performance.now();
-    if (this.left.length === 1) this.learn(this.left[0]); // nothing to choose between
-    else g.hud.showSkills(this.left);
+    this.stampThen(i, () => this.finish());
   }
 
   chooseSkill(i) {
     if (this.mode !== 'skill' || this.picking || !this.left[i] || !this.ready()) return;
     const s = this.left[i];
     this.g.audio.sfx('stamp');
-    this.stampThen(i, () => this.learn(s));
+    this.g.skills.unlock(s.id);
+    this.g.hud.fresh = { id: s.id, t: 12 }; // glow on the skill bar
+    this.stampThen(i, () => this.finish());
   }
 
-  // Let the APPROVED stamp land before the next screen.
+  // Let the APPROVED stamp land before the game goes on.
   stampThen(i, next) {
     if (this.g.instant) return next(); // tests skip the show
     this.picking = true;
@@ -121,14 +96,7 @@ export class Perks {
     setTimeout(() => {
       this.picking = false;
       if (this.g.perks === this && this.g.state === 'draft') next();
-    }, 520);
-  }
-
-  learn(s) {
-    this.mode = 'cheer';
-    this.g.skills.unlock(s.id);
-    this.g.hud.hideScreen(); // the celebration has the screen to itself
-    this.g.hud.celebrateUnlock(s.id, () => this.mode === 'cheer' && this.finish());
+    }, 280);
   }
 
   finish() {
@@ -147,8 +115,6 @@ export class Perks {
     if (this.ids.has(p.id)) return;
     this.ids.add(p.id);
     this.owned.push(p);
-    g.hud.showPerks(this.owned);
-    g.hud.toast(`${p.name}: ${p.quip}`);
     if (p.id === 'copilot') this.buildCopilot();
     else if (p.id === 'intern') this.hireIntern();
     else if (p.id === 'handcuffs') for (const c of g.world.coffee) c.light.material.emissive.setHex(0x222222);
@@ -159,9 +125,10 @@ export class Perks {
     return (this.has('inboxzero') ? 0.65 : 1) * (this.has('alwayson') ? 0.65 : 1);
   }
 
+  // Every promotion quietly makes you stronger too: 10% more damage, 7% less Burnout per hit.
   // Call once per attack: it also counts toward Per My Last Email.
   attackDmg(base) {
-    let d = base * (this.has('pto') ? 0.8 : 1);
+    let d = base * (1 + this.g.economy.rank * 0.1) * (this.has('pto') ? 0.8 : 1);
     if (this.has('hustle')) d *= 1 + this.g.player.burnout / 100;
     if (this.has('perlast') && ++this.attacks % 4 === 0) {
       d *= 3;
@@ -176,7 +143,7 @@ export class Perks {
 
   hurtMult() {
     const { run, economy } = this.g;
-    return (1 + this.owned.length * 0.06) * (1 + economy.quarter * 0.2) * (run.job.hurt || 1) * (this.has('headphones') ? 0.7 : 1) * (this.has('alwayson') ? 1.35 : 1);
+    return 0.93 ** economy.rank * (1 + this.owned.length * 0.06) * (1 + economy.quarter * 0.2) * (run.job.hurt || 1) * (this.has('headphones') ? 0.7 : 1) * (this.has('alwayson') ? 1.35 : 1);
   }
 
   cooldown(cd) {
@@ -229,7 +196,7 @@ export class Perks {
   }
 
   onPromotion() {
-    if (this.has('signing')) this.g.player.heal(100);
+    this.g.player.heal(this.has('signing') ? 100 : 25);
   }
 
   // Returns true if the parachute opened and the run goes on.
@@ -240,8 +207,7 @@ export class Perks {
     g.player.burnout = 30;
     g.player.hitCd = 2;
     g.combat.blast(g.player.pos, 10, 40, 0xffd166);
-    g.hud.titleCard('GOLDEN PARACHUTE', 'You Failed Upward', 'The board thanks you for your service. Carry on.');
-    g.hud.showPerks(this.owned);
+    g.hud.callout('FAILED UPWARD');
     g.audio.sfx('promo');
     return true;
   }

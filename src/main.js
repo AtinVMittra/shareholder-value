@@ -15,11 +15,9 @@ import { Sfx } from './audio.js';
 import { Enemy } from './enemies/base.js';
 import { TYPES, Spawner } from './enemies/types.js';
 import { BOSSES } from './enemies/boss.js';
-import { Q } from './data/quips.js';
 import { PERKS } from './data/perks.js';
 import { JOBS } from './data/career.js';
 import { POLICIES } from './data/policies.js';
-import { pick } from './util.js';
 import { ATTACKS } from './skills.js';
 import { initTouch } from './touch.js';
 import { Fan } from './fan.js';
@@ -158,10 +156,7 @@ g.start = () => {
   g.audio.init();
   g.state = 'play';
   g.hud.hideScreen();
-  const { job, policy, rival } = g.run;
-  if (rival) g.hud.toast(`${rival.name} is on ${rival.score.toLocaleString('en-US')} points. No pressure.`);
-  else if (policy) g.hud.toast(`${policy.name}. ${policy.rule}`);
-  else g.hud.toast('Welcome to Q4. Close tickets. Manage stakeholders. Smile.');
+  const { job, policy } = g.run;
   if (job.skill) g.skills.unlock(job.skill);
   for (const id of [job.perk, policy?.perk]) if (id) g.perks.grant(PERKS.find((p) => p.id === id));
   if (job.sv) g.economy.addSV(job.sv);
@@ -170,7 +165,7 @@ g.hud.on.start = () => g.start();
 const startWith = (run) => {
   g.setUp(run);
   if (g.taught) g.start();
-  else g.hud.showHow(0, 'start');
+  else g.hud.showHow('start');
 };
 // Clock In always opens the tutorial. The other ways in only do if you have not seen it on this visit.
 g.hud.on.begin = () => g.hud.punchIn(() => {
@@ -205,7 +200,6 @@ g.hud.on.resume = () => {
   g.input.keys.clear();
 };
 g.hud.on.perk = (i) => g.perks.choose(+i);
-g.hud.on.reroll = () => g.perks.reroll();
 g.challenge = readChallenge();
 g.setUp(normalRun(g.career.job));
 if (g.challenge) g.hud.showChallenge();
@@ -232,7 +226,6 @@ addEventListener('keydown', (e) => {
     else g.skills.use(e.code);
   } else if (g.state === 'draft') {
     if (/^(Digit|Numpad)[1-5]$/.test(e.code)) g.perks.choose(+e.code.slice(-1) - 1);
-    else if (e.code === 'KeyR') g.perks.reroll();
   } else if (g.state === 'over') {
     if (e.code === 'KeyR') g.hud.on.restart();
   } else if (g.state === 'paused') {
@@ -329,9 +322,9 @@ function update(dt) {
   const p = g.player;
   for (const c of g.world.coffee) {
     if (g.run.policy?.noCoffee) {
-      if (Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 2.6) p.tellOnce('nocoffee', 'Coffee has been cancelled to protect the coffee budget.');
+      if (Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 2.6) p.tellOnce('nocoffee', 'COFFEE IS CANCELLED');
     } else if (g.perks.has('handcuffs')) {
-      if (p.burnout > 5 && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 2.6) p.tellOnce('handcuffs', 'Coffee is not included in your retention package.');
+      if (p.burnout > 5 && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 2.6) p.tellOnce('handcuffs', 'NO COFFEE FOR YOU');
     } else if (c.cd > 0) {
       c.cd -= dt;
       if (c.cd <= 0) c.light.material.emissive.setHex(0x00ff66);
@@ -343,7 +336,6 @@ function update(dt) {
       p.heal(cut);
       g.stats.coffee++;
       if (quad) g.combat.blast(p.pos, 9, 45, 0xc08552);
-      g.hud.toast(pick(Q.coffee));
       g.hud.float(p.pos, quad ? 'Burnout cleared' : `-${cut} Burnout`, 'good');
       g.audio.sfx('coffee');
     }
@@ -354,13 +346,12 @@ function update(dt) {
     if (Math.hypot(p.pos.x - pto.x, p.pos.z - pto.z) < 1.6) {
       pto.taken = true;
       g.scene.remove(pto.mesh);
-      g.hud.titleCard('ITEM FOUND', 'Unlimited PTO', Q.pto);
+      g.hud.callout('UNLIMITED PTO');
       g.audio.sfx('promo');
     }
   }
   const zn = zoneAt(p.pos.x, p.pos.z);
   if (zn !== g.zone) {
-    if (g.zone) g.hud.toast(`Entering: ${zn.name}`);
     g.zone = zn;
   }
   g.checkT -= dt;

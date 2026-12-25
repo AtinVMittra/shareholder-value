@@ -34,6 +34,6 @@ export const GOALS = [
   { id: 'rival', name: 'Healthy Competition', text: 'Beat a colleague’s challenge.', perk: 'signing', test: (g, ended) => !!ended && !!g.run.rival && g.economy.score(ended).total > g.run.rival.score },
   { id: 'senior', name: 'Longer Title', text: 'Reach Senior Associate.', hat: 'beanie', test: (g) => g.economy.rank >= 2 },
   { id: 'regular', name: 'No Blockers', text: 'Attend 3 Daily Standups.', hat: 'party', count: (c) => [c.days.length, 3], test: (g) => g.career.data.days.length >= 3 },
-  { id: 'pinkslip', name: 'Didn’t Read It', text: 'Hold 3 pink slips at once.', hat: 'cone', test: (g) => g.perks.owned.filter((p) => p.rarity === 'cursed').length >= 3 },
+  { id: 'pinkslip', name: 'Didn’t Read It', text: 'Hold 2 pink slips at once.', hat: 'cone', test: (g) => g.perks.owned.filter((p) => p.rarity === 'cursed').length >= 2 },
   { id: 'greed', name: 'One More Quarter', text: 'Survive a second quarter.', hat: 'crown', test: (g) => g.economy.survived >= 2 },
 ];

@@ -19,15 +19,15 @@ Holding both uses whichever you pressed last.
 | Left click or 1 (hold to repeat) | Hard No |
 | Right click or 2 (hold to repeat) | Reply-All |
 | 3 to 7, or click the icon bar | Use a skill |
-| J, K, L, U, I | Cast a skill instantly: Out of Office, Calendar Block, Delegate, Synergy Blast, Strategic Pause (each promotion unlocks one). Space also triggers Out of Office. |
+| J, K, L, U, I | Cast a skill instantly: Out of Office, Calendar Block, Delegate, Synergy Blast, Strategic Pause (promotions unlock them). Space also triggers Out of Office. |
 | Hold E | Skill fan: the game nearly stops. Move the mouse towards a skill, then let go of E (or click) to use it. |
 | Left / Right arrows | Rotate the camera |
 | Scroll | Zoom |
 | Esc or P | Pause |
 | M | Mute everything (music and effects also have separate switches on the pause screen) |
-| R | Negotiate for new perks, or Reapply on the end screen |
+| R | Reapply, on the end screen |
 
-Every time you press Clock In, a five-step tutorial (move, Hard No, Reply-All, skills, burnout) runs first. It cannot be skipped.
+Every time you press Clock In, a one-page tutorial (move, Hard No, Reply-All, burnout) comes first. It cannot be skipped.
 **Reapply** on the end screen goes straight into another run. You can reopen it from "How to play" on the pause screen.
 
 ### Phone and tablet
@@ -62,9 +62,9 @@ Standups and challenges use only the perks everybody has. The deals are the same
 
 ## Promotion perks
 
-Every promotion, and each mini-boss you beat, offers 3 random perks. Pick one with a click, a tap or the 1 to 3 keys.
-You can ask for new options once per run (R, or the button). Pink slips are strong but come with a catch.
-A promotion then lets you choose one of the five skills. Perks last for the run. Stakeholders get tougher with each perk you hold.
+Every promotion is one quick choice of 3 cards, by click, tap or the 1 to 3 keys. The first and third teach a skill, the others give
+a perk that lasts for the run. Pink slips are strong but come with a catch. Promotions also make you hit harder and shrug off more,
+while stakeholders toughen up with each perk you hold. Beating a mini-boss clears your Burnout.
 
 ## Performance Review
 

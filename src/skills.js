@@ -1,11 +1,10 @@
-import { Q } from './data/quips.js';
 
 export const SKILLS = [
-  { id: 'dash', name: 'Out of Office', short: 'Dash away and vanish for a moment', icon: 'suitcase', key: 'J', code: 'KeyJ', alt: 'Space', cd: 4, desc: 'Dash away and turn invisible for a moment. Your auto-reply handles the rest.' },
-  { id: 'shield', name: 'Calendar Block', short: 'Block all damage for 4 seconds', icon: 'calendar', key: 'K', code: 'KeyK', cd: 14, desc: '"Focus time" blocks all damage, slows and pulls for 4 seconds.' },
-  { id: 'delegate', name: 'Delegate', short: 'Turn the nearest person into an ally', icon: 'handoff', key: 'L', code: 'KeyL', cd: 16, desc: 'Turn the nearest stakeholder into an ally for 10 seconds. It is their problem now.' },
-  { id: 'blast', name: 'Synergy Blast', short: 'Knock back everyone nearby', icon: 'megaphone', key: 'U', code: 'KeyU', cd: 12, desc: 'A shockwave of pure alignment damages and knocks back everyone nearby.' },
-  { id: 'pause', name: 'Strategic Pause', short: 'Slow everyone else for 5 seconds', icon: 'clock', key: 'I', code: 'KeyI', cd: 25, desc: 'Slow every stakeholder to a crawl for 5 seconds while you "take this offline".' },
+  { id: 'dash', name: 'Out of Office', short: 'Dash and vanish', icon: 'suitcase', key: 'J', code: 'KeyJ', alt: 'Space', cd: 4 },
+  { id: 'shield', name: 'Calendar Block', short: 'Block all damage', icon: 'calendar', key: 'K', code: 'KeyK', cd: 14 },
+  { id: 'delegate', name: 'Delegate', short: 'Turn one into an ally', icon: 'handoff', key: 'L', code: 'KeyL', cd: 16 },
+  { id: 'blast', name: 'Synergy Blast', short: 'Blast everyone back', icon: 'megaphone', key: 'U', code: 'KeyU', cd: 12 },
+  { id: 'pause', name: 'Strategic Pause', short: 'Slow everyone else', icon: 'clock', key: 'I', code: 'KeyI', cd: 25 },
 ];
 
 // Everything on the attack bar: the two attacks you always have, then the skills.
@@ -45,7 +44,7 @@ export class Skills {
   update(dt) {
     const g = this.g;
     const audited = g.enemies.some((e) => e.cfg.audits && !e.ally && !e.dead && e.pos.distanceTo(g.player.pos) < e.cfg.audits);
-    if (audited) g.player.tellOnce('audit', 'Badge audit in progress. Skills will not recharge until the auditor is dealt with.');
+    if (audited) g.player.tellOnce('audit', 'AUDIT: SKILLS PAUSED');
     for (const s of SKILLS) {
       if (this.cds[s.id] > 0 && !audited) this.cds[s.id] -= dt;
       if (this.noteT[s.id] > 0) this.noteT[s.id] -= dt;
@@ -94,7 +93,6 @@ export class Skills {
       }
       if (!target) {
         // Nothing to delegate to: no cooldown is spent.
-        if (!(this.noteT[s.id] > 0)) g.hud.toast(Q.noDelegate);
         this.noteT[s.id] = 1.2;
         return false;
       }
@@ -107,7 +105,6 @@ export class Skills {
       g.combat.blast(p.pos, 9, 45, 0x4cc9f0);
     } else if (s.id === 'pause') {
       this.pauseT = 5;
-      g.hud.toast(Q.pause);
     }
 
     this.used = true;

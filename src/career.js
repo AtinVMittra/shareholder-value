@@ -60,7 +60,6 @@ export class Career {
       this.fresh.push(goal);
       this.save();
       if (!ended) {
-        g.hud.toast(`Goal met: ${goal.name}. ${this.reward(goal).label}: ${this.reward(goal).name}.`);
         g.audio.sfx('stamp');
       }
     }

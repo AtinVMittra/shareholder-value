@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { pick, rand } from '../util.js';
+import { rand } from '../util.js';
 import { zoneAt } from '../world/office.js';
 import { Q } from '../data/quips.js';
 
@@ -15,7 +15,7 @@ function ringShot(e, g, n, speed, dmg, color) {
 // Mini-bosses and the final boss. Boss `value` is a flat $M reward.
 export const BOSSES = {
   reorg: {
-    name: 'The Reorg Consultant', boss: true, hp: 420, speed: 5.2, contact: 12, value: 120, radius: 0.85, height: 3.9, quips: Q.reorg,
+    name: 'The Reorg Consultant', boss: true, hp: 340, speed: 5.2, contact: 12, value: 120, radius: 0.85, height: 3.9, quips: Q.reorg,
     look: () => ({ shirt: 0x1f2430, pants: 0x1f2430, skin: 0xe0ac69, hair: 0xcccccc, tie: 0xe63946, scale: 1.4 }),
     onWake(e) { e.say('I have been brought in to "streamline" things.', 3.5); e.cd = 5; },
     tick(e, g, dt, dist) {
@@ -31,20 +31,19 @@ export const BOSSES = {
         const q = g.world.randomFreePoint(zn);
         o.pos.set(q.x, 0, q.z);
       }
-      g.hud.toast(pick(Q.reorgToast));
       g.combat.ring(g.player.pos, 4, 0xe63946, 0.5);
       g.audio.sfx('boss');
       g.shake = 0.5;
     },
     onDeath(e, g) {
       g.stats.reorg = true;
-      g.hud.toast('The Reorg Consultant has been restructured. Synergies realized.');
-      g.perks.offer({ kicker: 'CONSULTANT RESTRUCTURED', title: 'Their Benefits Are Yours', sub: 'Billed at $900 an hour. Yours for free.' });
+      g.hud.callout('BOSS BEATEN');
+      g.player.heal(100); // the reward: a clean slate, without another menu
     },
   },
 
   legacy: {
-    name: 'The Legacy System', boss: true, fixed: true, hp: 600, speed: 0, contact: 10, value: 200, radius: 2, height: 5.6, aggro: 24, quips: Q.legacy,
+    name: 'The Legacy System', boss: true, fixed: true, hp: 480, speed: 0, contact: 10, value: 200, radius: 2, height: 5.6, aggro: 24, quips: Q.legacy,
     build() {
       const group = new THREE.Group();
       const mats = [];
@@ -77,13 +76,13 @@ export const BOSSES = {
     },
     onDeath(e, g) {
       g.stats.legacy = true;
-      g.hud.toast('Legacy System decommissioned. Three teams just lost their only dependency.');
-      g.perks.offer({ kicker: 'LEGACY SYSTEM DECOMMISSIONED', title: 'Salvaged Parts', sub: 'Something in there was load-bearing.' });
+      g.hud.callout('BOSS BEATEN');
+      g.player.heal(100); // the reward: a clean slate, without another menu
     },
   },
 
   cvo: {
-    name: 'The Chief Vision Officer', boss: true, hp: 1150, speed: 4.5, contact: 14, value: 0, radius: 1.1, height: 5, aggro: 34, quips: Q.cvo,
+    name: 'The Chief Vision Officer', boss: true, hp: 850, speed: 4.5, contact: 14, value: 0, radius: 1.1, height: 5, aggro: 34, quips: Q.cvo,
     look: () => ({ shirt: 0x14213d, pants: 0x14213d, skin: 0xffdbac, hair: 0xf5f5f5, tie: 0xffd700, scale: 1.85 }),
     tick(e, g, dt, dist) {
       const f = e.hp / e.maxHp;
@@ -92,7 +91,7 @@ export const BOSSES = {
       if (ph !== e.phase) {
         e.phase = ph;
         const info = Q.cvoPhases[ph - 1];
-        g.hud.titleCard(`PHASE ${ph}`, info.title, info.sub);
+        g.hud.callout(info.title.toUpperCase());
         e.speed = [4.5, 6, 7.5][ph - 1];
         e.cd = 2;
         e.cd2 = 3;

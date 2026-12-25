@@ -20,42 +20,34 @@ export class Hud extends Screens {
         <feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.500" result="d"/>
         <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="1" seed="9"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -9 6.600"/><feComposite in="d" operator="in"/></filter></svg>
       <div id="hud" class="hidden">
-        <div class="panel tl"><div class="lanyard"></div>
-          <div class="who"><span class="photo">${icon('you')}</span><div><div class="rank" id="h-rank"></div><div class="sv" id="h-sv"></div></div></div>
-          <div class="bar"><div id="h-promo"></div></div>
-          <div class="small" id="h-next"></div>
-          <div id="h-perks"></div>
-        </div>
-        <div class="panel tc">
-          <div class="q" id="h-q"></div>
-          <div class="timer" id="h-timer"></div>
-          <div class="small" id="h-obj"></div>
-          <div id="h-boss" class="hidden"><div class="small" id="h-bossname"></div><div class="bar boss"><div id="h-bosshp"></div></div></div>
-        </div>
-        <div class="panel tr"><div class="stack" id="h-stack"></div>
-          <div class="tray"><div class="small">Backlog</div><div class="backlog" id="h-backlog"></div><div class="small" id="h-pays"></div></div>
+        <div id="singe"></div>
+        <div id="badge">
+          <div class="b-top">
+            <div class="b-you"><div class="rank" id="h-rank"></div><div class="sv" id="h-sv"></div></div>
+            <div class="b-clock"><div class="q" id="h-q"></div><div class="timer" id="h-timer"></div></div>
+            <div class="b-tray"><div class="small">Backlog</div><div class="backlog" id="h-backlog"></div></div>
+          </div>
+          <div class="meter"><span id="h-goal"></span><div class="bar" id="h-bar"><div id="h-promo"></div></div></div>
+          <div class="meter"><span>Burnout</span><div class="candle"><div class="wax" id="h-burn"><i></i><i></i></div></div></div>
+          <div id="h-obj"></div><div id="h-way">➜</div>
         </div>
         <div id="combo"><b></b><span></span><div class="bar"><div></div></div></div>
         <div id="callout"></div>
         <div class="bottom">
-          <div class="burn"><span>Burnout</span><div class="candle"><div class="wax" id="h-burn"><i></i><i></i></div></div></div>
           <div class="slots" id="h-slots"></div>
         </div>
         <div id="pausefx"><span id="pausefx-t"></span></div>
         <div id="hint" role="status"></div>
         <div id="toasts"></div>
-        <div id="card"><div class="kicker"></div><div class="title"></div><div class="sub"></div><div class="rsvp">Accepted on your behalf</div></div>
         <div id="layer"></div>
         <div id="jolt"></div>
       </div>
-      <div id="screen"></div>
-      <div id="unlockfx"></div>`;
+      <div id="screen"></div>`;
     const cache = {};
     this.el = (id) => (cache[id]?.isConnected ? cache[id] : (cache[id] = document.getElementById(id)));
     this.hud = this.el('hud');
     this.screen = this.el('screen');
     this.layer = this.el('layer');
-    this.card = this.el('card');
     this.screen.addEventListener('pointerdown', (e) => (this.pressed = e.target.closest('[data-act]')), true);
 
     this.el('h-slots').innerHTML = ATTACKS
@@ -92,13 +84,10 @@ export class Hud extends Screens {
     this.endKind = null;
     this.offered = 0;
     this.passed = false;
-    clearTimeout(this.fxTimer);
-    this.el('unlockfx').classList.remove('show');
     this.el('toasts').innerHTML = '';
     this.el('hint').classList.remove('on');
-    for (const id of ['card', 'callout']) this.el(id).classList.remove('show');
+    this.el('callout').classList.remove('show');
     for (const el of this.hud.querySelectorAll('.nudge')) el.classList.remove('nudge');
-    this.showPerks([]);
   }
 
   // --- Things that pop up ---
@@ -108,22 +97,14 @@ export class Hud extends Screens {
     d.className = 'toast';
     d.textContent = msg;
     box.appendChild(d);
-    while (box.children.length > 3) box.firstChild.remove();
-    setTimeout(() => d.remove(), 4200);
+    while (box.children.length > 1) box.firstChild.remove();
+    setTimeout(() => d.remove(), 3400);
   }
 
   replay(el, cls = 'show') {
     el.classList.remove(cls);
     void el.offsetWidth; // restart the animation
     el.classList.add(cls);
-  }
-
-  // A meeting invitation. Used by bosses.
-  titleCard(kicker, title, sub) {
-    this.card.querySelector('.kicker').textContent = kicker;
-    this.card.querySelector('.title').textContent = title;
-    this.card.querySelector('.sub').textContent = sub || '';
-    this.replay(this.card);
   }
 
   // A big rubber stamp over the action.
@@ -150,7 +131,7 @@ export class Hud extends Screens {
   bubble(obj, text, dur = 2.6, height = 2.9) {
     let b = this.bubbles.find((q) => q.obj === obj);
     if (!b) {
-      if (this.bubbles.length >= 5) return;
+      if (this.bubbles.length >= (this.g.touch ? 2 : 3)) return;
       const el = document.createElement('div');
       el.className = 'bubble';
       this.layer.appendChild(el);
@@ -182,36 +163,41 @@ export class Hud extends Screens {
     el.style.transform = `translate(-50%,-100%) translate(${((v.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((-v.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px)`;
   }
 
-  showPerks(owned) {
-    this.el('h-perks').innerHTML = owned
-      .map((p) => `<i class="${p.rarity}${p.id === 'parachute' && this.g.perks.parachuteUsed ? ' used' : ''}" title="${esc(p.name)}: ${esc(p.desc)}">${icon(p.icon)}</i>`)
-      .join('');
-  }
-
   // --- Every frame ---
   update(dt) {
     const g = this.g, eco = g.economy, p = g.player;
     const next = eco.next();
     this.el('h-rank').textContent = RANKS[eco.rank].title;
     this.el('h-sv').textContent = fmtSV(eco.sv);
-    this.el('h-promo').style.width = next ? `${Math.max(0, Math.min(100, ((eco.sv - next.from) / (next.at - next.from)) * 100))}%` : '100%';
-    this.el('h-next').textContent = next ? `${RANKS[eco.rank + 1] ? 'Next promotion' : 'Target'}: ${fmtSV(next.at)}` : 'Target met';
+    // The top bar is the money, until a boss turns up and it becomes their health.
+    const boss = g.enemies.find((e) => e.cfg.boss && e.awake && !e.dead);
+    const full = boss ? boss.hp / boss.maxHp : next ? (eco.sv - next.from) / (next.at - next.from) : 1;
+    this.el('h-goal').textContent = boss ? 'Boss' : next ? `To ${fmtSV(next.at).replace(/\.0+(?=\D)/, '')}` : 'Boss';
+    this.el('h-promo').style.width = `${Math.max(0, Math.min(1, full)) * 100}%`;
+    this.el('h-bar').classList.toggle('boss', !!boss || !next);
     const t = Math.ceil(eco.timeLeft);
     this.el('h-q').textContent = eco.frozen ? 'Earnings call' : `${eco.quarterName()} ends in`;
     this.el('h-timer').textContent = eco.frozen ? 'LIVE' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
     this.el('h-timer').classList.toggle('warn', !eco.frozen && t <= 45);
     const rival = g.run.rival;
-    this.el('h-obj').textContent = eco.frozen ? 'Defeat the Chief Vision Officer on the Executive Floor'
-      : rival ? `${rival.name}: ${rival.score.toLocaleString('en-US')}` : g.run.policy ? g.run.policy.name : `Reach ${fmtSV(eco.target)}`;
+    this.el('h-obj').textContent = eco.frozen ? (boss ? '' : 'Go to the Executive Floor')
+      : rival ? `${rival.name}: ${rival.score.toLocaleString('en-US')}` : '';
+    // An arrow to the last boss, so nobody has to hunt for the Executive Floor.
+    const cvo = eco.frozen && !boss && g.enemies.find((e) => e.cfg.boss && !e.dead && !e.awake);
+    this.el('h-way').style.display = cvo ? 'block' : 'none';
+    if (cvo) {
+      const m = g.camera.matrixWorld.elements, dx = cvo.pos.x - p.pos.x, dz = cvo.pos.z - p.pos.z;
+      const right = dx * m[0] + dz * m[2], ahead = dx * -m[2] + dz * m[0]; // screen directions, on the floor
+      this.el('h-way').style.transform = `rotate(${Math.atan2(ahead, right)}rad)`;
+    }
     if (rival && !this.passed && eco.sv > rival.score && !eco.quarter) {
       this.passed = true;
       this.callout(`AHEAD OF ${rival.name.toUpperCase()}`);
     }
     this.el('h-backlog').textContent = eco.backlog;
-    this.el('h-pays').textContent = `Pays +${Math.round((eco.backlogMult() - 1) * 100)}%`;
-    this.el('h-stack').style.height = `${Math.min(26, eco.backlog * 0.45)}px`;
     this.el('h-burn').style.width = `${100 - p.burnout}%`;
     this.el('h-burn').classList.toggle('hot', p.burnout > 65);
+    this.el('singe').style.opacity = Math.max(0, (p.burnout - 65) / 35); // the edges of the screen warn you too
 
     // Synergy
     const combo = this.el('combo');
@@ -252,13 +238,6 @@ export class Hud extends Screens {
     const pausing = g.skills.pauseT > 0;
     this.el('pausefx').classList.toggle('on', pausing);
     if (pausing) this.el('pausefx-t').textContent = `Strategic pause ${Math.ceil(g.skills.pauseT)}s`;
-
-    const boss = g.enemies.find((e) => e.cfg.boss && e.awake && !e.dead);
-    this.el('h-boss').classList.toggle('hidden', !boss);
-    if (boss) {
-      this.el('h-bossname').textContent = boss.cfg.name;
-      this.el('h-bosshp').style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
-    }
 
     for (let i = this.bubbles.length - 1; i >= 0; i--) {
       const b = this.bubbles[i];
@@ -306,36 +285,5 @@ export class Hud extends Screens {
     this.el('mail').classList.toggle('nudge', on === 'mail');
     skillBtn.classList.toggle('nudge', on === 'skill');
     for (const el of this.slotEls) el.classList.toggle('nudge', on === 'mail' ? el.dataset.id === 'shot' : on === 'skill' && el.dataset.id === first.id);
-  }
-
-  // --- Skill learned: a certificate for a course nobody took ---
-  // `done` runs once, when it ends or is tapped away.
-  celebrateUnlock(id, done) {
-    const s = SKILLS.find((k) => k.id === id);
-    if (!s) return;
-    const how = this.g.touch ? '<b>Hold Skills</b> and slide to use it' : `Press <b>${s.key}</b> or hold <b>E</b> to use it`;
-    const fx = this.el('unlockfx');
-    fx.innerHTML = `<div class="cert"><div class="c-in"><small>This certifies that you sat through</small><h1>${s.name}</h1>
-      <div class="c-icon">${icon(s.icon)}</div><p>${s.desc}</p><div class="c-how">${how}</div></div><div class="seal"><span>40 min<br>module</span></div></div>`;
-    let over = false;
-    const end = () => {
-      if (over) return;
-      over = true;
-      clearTimeout(this.fxTimer);
-      fx.classList.remove('show');
-      done?.();
-    };
-    const shown = performance.now();
-    fx.onclick = () => performance.now() - shown > 400 && end();
-    this.replay(fx);
-    clearTimeout(this.fxTimer);
-    this.fxTimer = setTimeout(end, 2600);
-    this.g.audio.sfx('paper');
-    this.fresh = { id, t: 12 };
-    try {
-      navigator.vibrate?.([40, 50, 90]);
-    } catch {
-      /* vibration is optional */
-    }
   }
 }

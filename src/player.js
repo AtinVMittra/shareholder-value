@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { makeHumanoid, makeHat, animateWalk, resolveCircle, pointBlocked } from './util.js';
-import { Q } from './data/quips.js';
 
 // Hard No is for people next to you. Anyone further off is a job for Reply-All.
 export const LUNGE_RANGE = 5;
@@ -72,10 +71,10 @@ export class Player {
     this.g.hud.jolt();
     if (effect === 'slow' && !this.g.perks.has('walking')) {
       this.slowT = 3;
-      this.tellOnce('slow', Q.slow);
+      this.tellOnce('slow', 'SLOWED');
     } else if (effect === 'stun') {
       this.stunT = 1.3;
-      this.tellOnce('stun', Q.stun);
+      this.tellOnce('stun', 'STUCK IN A MEETING');
     }
     if (this.burnout >= 100) {
       if (this.g.perks.saveFromBurnout()) return;
@@ -91,7 +90,7 @@ export class Player {
   tellOnce(key, msg) {
     if (this.told[key]) return;
     this.told[key] = true;
-    this.g.hud.toast(msg);
+    this.g.hud.float(this.pos, msg, 'bad');
   }
 
   // Outside forces (meeting pulls and so on).

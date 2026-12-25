@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { fmtSV, pick } from './util.js';
 import { zoneAt } from './world/office.js';
-import { RANKS, Q } from './data/quips.js';
+import { RANKS } from './data/quips.js';
 
 const QUARTER_SECONDS = 5 * 60;
 const EXTENSION = 30; // seconds added by each promotion
 const NEXT_QUARTER_SECONDS = 4 * 60;
 const BASE_PAY = 0.4; // tuned with bots so $1B takes most of a quarter
 export const COMBO_MAX = 20; // points of Synergy that count, 10% each
-const COMBO_CALLS = { 5: 'ALIGNED', 10: 'LEVERAGED', 15: 'BEST IN CLASS', 20: 'PEAK SYNERGY' };
+const COMBO_CALLS = { 10: 'LEVERAGED', 20: 'PEAK SYNERGY' };
 export const QUARTERS = ['Q4', 'Q1', 'Q2', 'Q3'];
 const MAX_TICKET_MESHES = 28;
 
@@ -108,7 +108,7 @@ export class Economy {
     this.timeLeft = NEXT_QUARTER_SECONDS;
     g.player.heal(60);
     g.spawn('reorg', 15, -20);
-    g.perks.offer({ kicker: `${this.quarterName()} KICKOFF`, title: 'New quarter, bigger number', sub: `Reach ${fmtSV(this.target)}. Everyone is tougher now.` });
+    g.perks.offer({ kicker: `${this.quarterName()} KICKOFF`, title: `Reach ${fmtSV(this.target)}` });
   }
 
   quarterName() {
@@ -155,9 +155,9 @@ export class Economy {
       this.timeLeft += EXTENSION;
       g.hud.clockNote(`+${EXTENSION}s`);
     }
-    // Pick a perk, then a skill.
-    g.perks.offer({ kicker: 'PROMOTED', title: r.title, sub: r.blurb, skill: true });
-    for (const name of g.world.unlock(this.rank)) g.hud.toast(`Badge access granted: ${name}`);
+    // The first and third promotions teach a skill, the others give a perk.
+    g.perks.offer({ kicker: 'PROMOTED', title: r.title, skill: this.rank === 1 || this.rank === 3 });
+    g.world.unlock(this.rank);
     if (this.rank === 1) g.spawn('reorg', 15, -20);
     if (this.rank === 3) g.spawn('legacy', 45, 22);
   }
@@ -166,8 +166,8 @@ export class Economy {
   earningsCall() {
     this.frozen = true;
     this.g.spawn('cvo', 50, -20);
-    this.g.player.heal(40); // a breather before the hardest fight
-    this.g.hud.toast('The Earnings Call is live. Report to the Executive Floor. Nothing pays until it is over.');
+    this.g.player.heal(100); // a clean slate for the hardest fight
+    this.g.hud.callout('EARNINGS CALL');
   }
 
   closeTicket(i) {
@@ -183,8 +183,7 @@ export class Economy {
     // The joke: finishing work creates more work.
     const n = (Math.random() < 0.5 ? 1 : 2) + (g.perks.has('scope') ? 2 : 0);
     this.addBacklog(n);
-    g.hud.float(g.player.pos, `+${n} follow-up${n > 1 ? 's' : ''}`, 'bad');
-    if (this.closed === 1 || Math.random() < 0.2) g.hud.toast(pick(Q.ticketClosed));
+    if (this.closed <= 3) g.hud.float(g.player.pos, `+${n} follow-up${n > 1 ? 's' : ''}`, 'bad');
     g.audio.sfx('ticket');
   }
 
