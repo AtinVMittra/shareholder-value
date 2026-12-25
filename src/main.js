@@ -49,11 +49,9 @@ const g = {
   camDist: 22,
   touch: coarse,
   forceTouch,
-  sel: 'melee', // the currently selected attack
-  lastBasic: 'melee',
   enemies: [],
   zone: null,
-  input: { keys: new Set(), mouse: { 0: false, 2: false }, ndc: new THREE.Vector2(), aim: new THREE.Vector3(), stick: { x: 0, y: 0 }, fire: false },
+  input: { keys: new Set(), ndc: new THREE.Vector2(), aim: new THREE.Vector3(), stick: { x: 0, y: 0 }, attacks: [] },
 };
 const setTouch = (on) => {
   g.touch = on;
@@ -82,11 +80,11 @@ g.end = (kind) => {
   g.hud.showEnd(kind);
   g.audio.sfx(kind === 'win' ? 'promo' : 'over');
 };
-g.select = (id) => {
-  if (id !== 'melee' && id !== 'shot' && !g.skills.unlocked.has(id)) return;
-  g.sel = id;
-  if (id === 'melee' || id === 'shot') g.lastBasic = id;
-  g.audio.sfx('select');
+// Attacks being held down, oldest first: 'melee' (Hard No) and 'shot' (Reply-All). The latest press wins.
+g.release = (id) => (g.input.attacks = g.input.attacks.filter((a) => a !== id));
+g.press = (id) => {
+  g.release(id);
+  g.input.attacks.push(id);
 };
 g.openTree = () => {
   if (g.state !== 'play') return;
@@ -108,7 +106,7 @@ g.hud.on.start = () => {
   g.state = 'play';
   g.hud.hideScreen();
   g.hud.toast('Welcome to Q4. Close tickets and manage stakeholders to drive Shareholder Value.');
-  setTimeout(() => g.hud.toast(g.touch ? 'Left thumb: move. Right thumb: hold FIRE. Tap the icon bar to pick an attack.' : 'Left click: fire your selected attack (it auto-aims). Right click: Reply-All. Skills: J K L U I.'), 2500);
+  setTimeout(() => g.hud.toast(g.touch ? 'Hold 👊 to shove people nearby. Hold ✉️ to email people far away.' : 'Left click: Hard No, up close. Right click: Reply-All, from a distance.'), 2500);
 };
 g.hud.on.resume = () => {
   g.state = 'play';
@@ -126,6 +124,8 @@ g.hud.showTitle();
 
 // --- Input ---
 const canvas = renderer.domElement;
+const ATTACK_KEYS = { Digit1: 'melee', Digit2: 'shot' };
+const ATTACK_BUTTONS = { 0: 'melee', 2: 'shot' }; // left and right mouse buttons
 addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') return; // typing a name: leave the keys alone
   if (['Tab', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
@@ -137,7 +137,8 @@ addEventListener('keydown', (e) => {
     g.input.keys.add(e.code);
     if (e.code === 'Tab') g.openTree();
     else if (e.code === 'Escape' || e.code === 'KeyP') g.pause();
-    else if (/^Digit[1-7]$/.test(e.code)) g.select(ATTACKS[+e.code.slice(5) - 1].id);
+    else if (e.code in ATTACK_KEYS) g.press(ATTACK_KEYS[e.code]);
+    else if (/^Digit[3-7]$/.test(e.code)) g.skills.castId(ATTACKS[+e.code.slice(5) - 1].id);
     else g.skills.use(e.code);
   } else if (g.state === 'draft') {
     if (/^(Digit|Numpad)[1-3]$/.test(e.code)) g.perks.choose(+e.code.slice(-1) - 1);
@@ -146,21 +147,27 @@ addEventListener('keydown', (e) => {
     if (['Tab', 'Escape', 'KeyP'].includes(e.code)) g.hud.on.resume();
   }
 });
-addEventListener('keyup', (e) => g.input.keys.delete(e.code));
+addEventListener('keyup', (e) => {
+  g.input.keys.delete(e.code);
+  if (e.code in ATTACK_KEYS) g.release(ATTACK_KEYS[e.code]);
+});
 addEventListener('blur', () => g.clearInput());
 // Switch between the phone and desktop layouts depending on what the player is actually using.
 addEventListener('pointerdown', (e) => {
   if (g.forceTouch) return;
   const t = e.pointerType === 'touch';
-  if (t !== g.touch) setTouch(t);
+  if (t !== g.touch) {
+    g.clearInput(); // nothing may stay held across the switch
+    setTouch(t);
+  }
 }, true);
 addEventListener('mousemove', (e) => g.input.ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1));
 canvas.addEventListener('mousedown', (e) => {
   if (g.touch) return; // phones send emulated mouse events after a tap
   g.input.ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
-  g.input.mouse[e.button] = true;
+  if (e.button in ATTACK_BUTTONS) g.press(ATTACK_BUTTONS[e.button]);
 });
-addEventListener('mouseup', (e) => (g.input.mouse[e.button] = false));
+addEventListener('mouseup', (e) => !g.touch && e.button in ATTACK_BUTTONS && g.release(ATTACK_BUTTONS[e.button]));
 // Right click is an attack, except on the Performance Review image, which people need to be able to save.
 addEventListener('contextmenu', (e) => e.target.id !== 'rv-img' && e.preventDefault());
 addEventListener('wheel', (e) => (g.camDist = Math.max(10, Math.min(30, g.camDist + e.deltaY * 0.01))), { passive: true });

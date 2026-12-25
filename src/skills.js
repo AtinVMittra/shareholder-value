@@ -8,10 +8,10 @@ export const SKILLS = [
   { id: 'pause', name: 'Strategic Pause', icon: '⏸️', key: 'I', code: 'KeyI', cd: 25, desc: 'Slow every stakeholder to a crawl for 5 seconds while you "take this offline".' },
 ];
 
-// Everything the player can pick as their current attack, in quick-menu order.
+// Everything on the attack bar: the two attacks you always have, then the skills.
 export const ATTACKS = [
-  { id: 'melee', name: 'Hard No', icon: '👊', key: '1' },
-  { id: 'shot', name: 'Reply-All', icon: '✉️', key: '2' },
+  { id: 'melee', name: 'Hard No', icon: '👊', key: 'Left click', basic: true },
+  { id: 'shot', name: 'Reply-All', icon: '✉️', key: 'Right click', basic: true },
   ...SKILLS.map((s) => ({ id: s.id, name: s.name, icon: s.icon, key: s.key })),
 ];
 
@@ -53,7 +53,7 @@ export class Skills {
     }
   }
 
-  // Tell the player why nothing happened, without spamming while FIRE is held.
+  // Tell the player why nothing happened, without spamming while the button is mashed.
   note(s, text) {
     if (this.noteT[s.id] > 0) return;
     this.noteT[s.id] = 1.2;
@@ -64,6 +64,12 @@ export class Skills {
   use(code) {
     const s = SKILLS.find((k) => k.code === code || k.alt === code);
     if (s) this.cast(s);
+  }
+
+  // Clicking or tapping a skill's icon, or pressing its number.
+  castId(id) {
+    const s = SKILLS.find((k) => k.id === id);
+    return s ? this.cast(s) : false;
   }
 
   // Returns true if the skill actually fired.

@@ -1,5 +1,5 @@
-// Phone controls: a joystick on the left thumb, a FIRE button on the right thumb, and an attack
-// selector (a button that opens a small menu) so nothing tappable sits near the joystick.
+// Phone controls: a joystick on the left thumb, a button for each of the two attacks on the right thumb,
+// and, once a skill is unlocked, a button that opens the skills menu.
 export function initTouch(g) {
   const hud = document.getElementById('hud');
   const wrap = document.createElement('div');
@@ -7,15 +7,16 @@ export function initTouch(g) {
   wrap.innerHTML = `
     <div id="stickhint" aria-hidden="true"><i>▲</i><i>▼</i><i>◀</i><i>▶</i><div class="pad"></div></div>
     <div id="stick" style="display:none"><div id="knob"></div></div>
-    <button id="selbtn" type="button" aria-label="Choose attack"><i id="sel-icon">👊</i><span>▲</span></button>
-    <button id="fire" type="button"><b>FIRE</b><span id="fire-name">Hard No</span></button>
+    <button id="selbtn" type="button" aria-label="Use a skill" style="display:none"><i>⚡</i><span>Skills</span></button>
+    <button id="mail" class="atk" type="button"><i>✉️</i><span>Reply-All</span></button>
+    <button id="punch" class="atk" type="button"><i>👊</i><span>Hard No</span></button>
     <div id="tbtns">
       <button id="b-pause" type="button" aria-label="Pause">II</button>
     </div>`;
   hud.appendChild(wrap);
 
   const $ = (id) => document.getElementById(id);
-  const stickEl = $('stick'), knob = $('knob'), fire = $('fire'), hint = $('stickhint'), slots = $('h-slots');
+  const stickEl = $('stick'), knob = $('knob'), hint = $('stickhint'), slots = $('h-slots');
   const canvas = g.renderer.domElement;
   const R = 58;
   let sid = null, ox = 0, oy = 0;
@@ -83,30 +84,42 @@ export function initTouch(g) {
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => e.pointerId === sid && endStick());
   canvas.addEventListener('lostpointercapture', (e) => e.pointerId === sid && endStick());
 
-  const fireOff = () => {
-    g.input.fire = false;
-    fire.classList.remove('down');
-  };
-  fire.addEventListener('pointerdown', (e) => {
-    closeMenu();
-    g.input.fire = true;
-    fire.classList.add('down');
-    try {
-      fire.setPointerCapture(e.pointerId);
-    } catch {
-      /* synthetic pointers cannot be captured; the window listener below still releases FIRE */
-    }
-    e.preventDefault();
-  });
-  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => e.target === fire && fireOff());
-  fire.addEventListener('lostpointercapture', fireOff);
+  // Hold either attack button to keep attacking. Each tracks its own finger, so two thumbs never confuse them.
+  const offs = [];
+  for (const [elId, attack] of [['punch', 'melee'], ['mail', 'shot']]) {
+    const el = $(elId);
+    let pid = null;
+    const off = () => {
+      if (pid === null) return;
+      pid = null;
+      g.release(attack);
+      el.classList.remove('down');
+    };
+    el.addEventListener('pointerdown', (e) => {
+      if (g.state !== 'play') return;
+      closeMenu();
+      pid = e.pointerId;
+      g.press(attack);
+      el.classList.add('down');
+      try {
+        el.setPointerCapture(e.pointerId);
+      } catch {
+        /* synthetic pointers cannot be captured; the window listener below still releases the button */
+      }
+      e.preventDefault();
+    });
+    for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => e.pointerId === pid && off());
+    el.addEventListener('lostpointercapture', (e) => e.pointerId === pid && off());
+    offs.push(off);
+  }
+  const attacksOff = () => offs.forEach((off) => off());
 
   // Backstop: when every finger is off the screen, nothing can be held.
   for (const t of ['touchend', 'touchcancel']) {
     addEventListener(t, (e) => {
       if (!e.touches || e.touches.length === 0) {
         endStick();
-        fireOff();
+        attacksOff();
       }
     }, { passive: true });
   }
@@ -117,9 +130,9 @@ export function initTouch(g) {
 
   g.clearInput = () => {
     endStick();
-    fireOff();
+    attacksOff();
     closeMenu();
     g.input.keys.clear();
-    g.input.mouse[0] = g.input.mouse[2] = false;
+    g.input.attacks = [];
   };
 }

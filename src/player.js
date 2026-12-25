@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { makeHumanoid, animateWalk, resolveCircle, pointBlocked } from './util.js';
-import { SKILLS } from './skills.js';
 import { Q } from './data/quips.js';
+
+// Hard No is for people next to you. Anyone further off is a job for Reply-All.
+export const LUNGE_RANGE = 5;
+const MAIL_RANGE = 26;
 
 export class Player {
   constructor(g) {
@@ -25,6 +28,7 @@ export class Player {
     this.blame = {}; // Burnout caused, by stakeholder
     this.lastHitBy = null;
     this.stillT = 0;
+    this.mailed = false; // has Reply-All been used yet this run?
 
     const h = makeHumanoid({ shirt: 0x2f6fed, pants: 0x2b2f3a, skin: 0xf1c27d, hair: 0x3b2a1a });
     this.group = h.group;
@@ -151,21 +155,26 @@ export class Player {
     if (l > 0.001) this.facing.set(dx / l, 0, dz / l);
   }
 
+  // True when someone is too far to punch but an email would reach them, and nobody is close.
+  shouldMail() {
+    return !this.pickTarget(LUNGE_RANGE + 1) && !!this.pickTarget(MAIL_RANGE - 6);
+  }
+
   // "Hard No": lunges at the nearest stakeholder, then shoves everything in front of you.
   melee() {
     if (this.meleeCd > 0) return;
     const perks = this.g.perks;
     this.meleeCd = 0.4 * perks.attackSpeed();
-    const t = this.pickTarget(9);
+    const t = this.pickTarget(LUNGE_RANGE);
     if (t) {
       this.faceTo(t.pos);
       const d = Math.hypot(t.pos.x - this.pos.x, t.pos.z - this.pos.z);
-      const step = Math.min(6, Math.max(0, d - t.radius - 2.2));
+      const step = Math.max(0, d - t.radius - 2.2);
       this.pos.addScaledVector(this.facing, step);
       resolveCircle(this.pos, this.radius, this.g.world.colliders);
     }
     const big = perks.has('hardstop');
-    const hits = this.g.combat.melee(this.pos, this.facing, big ? 5.1 : 3.4, 0.3, perks.attackDmg(big ? 30 : 22), 10);
+    const hits = this.g.combat.melee(this.pos, this.facing, big ? 5.1 : 3.4, 0.3, perks.attackDmg(big ? 41 : 30), 12);
     if (hits && perks.has('boundaries')) this.heal(2 * hits);
     this.parts.armR.rotation.x = -2.2;
   }
@@ -175,29 +184,26 @@ export class Player {
     if (this.shotCd > 0) return;
     const perks = this.g.perks;
     this.shotCd = 0.55 * perks.attackSpeed();
-    const t = this.pickTarget(26);
+    this.mailed = true;
+    const t = this.pickTarget(MAIL_RANGE);
     if (t) this.faceTo(t.pos);
     const dmg = perks.attackDmg(14);
     for (const a of perks.has('cc') ? [0, -0.24, 0.24] : [0]) {
       const c = Math.cos(a), s = Math.sin(a), f = this.facing;
       this.g.combat.shoot({
         x: this.pos.x + f.x * 0.8, z: this.pos.z + f.z * 0.8, dir: { x: f.x * c - f.z * s, z: f.x * s + f.z * c },
-        speed: 26, dmg, friendly: true, color: 0xffffff, size: 0.5, splash: 2.4, life: 1.6, mail: true, bounce: perks.has('storm') ? 2 : 0,
+        speed: 26, dmg, friendly: true, color: 0xffffff, size: 0.5, splash: 3.2, life: 1.6, mail: true, bounce: perks.has('storm') ? 2 : 0,
       });
     }
     this.g.audio.sfx('shoot');
   }
 
-  // The FIRE control (left click, or the on-screen button) triggers whichever attack is selected.
-  useSelected() {
-    const g = this.g;
-    if (g.sel === 'melee') this.melee();
-    else if (g.sel === 'shot') this.shot();
-    else {
-      const s = SKILLS.find((k) => k.id === g.sel);
-      // Skills are one-shots: after one fires, go back to the basic attack you had.
-      if (s && g.skills.cast(s)) g.sel = g.lastBasic;
-    }
+  // Whichever attack was pressed last is the one that fires. They share a rhythm, so holding both is not a free double attack.
+  attack() {
+    if (this.meleeCd > 0 || this.shotCd > 0) return;
+    const id = this.g.input.attacks.at(-1);
+    if (id === 'melee') this.melee();
+    else if (id === 'shot') this.shot();
   }
 
   update(dt) {
@@ -243,11 +249,7 @@ export class Player {
     this.pos.x = Math.max(-59, Math.min(59, this.pos.x));
     this.pos.z = Math.max(-39, Math.min(39, this.pos.z));
 
-    if (this.stunT <= 0) {
-      const input = g.input;
-      if (input.fire || (!g.touch && input.mouse[0])) this.useSelected();
-      if (!g.touch && input.mouse[2]) this.shot(); // right click: Reply-All, whatever is selected
-    }
+    if (this.stunT <= 0) this.attack();
 
     this.group.position.copy(this.pos);
     this.group.rotation.y = Math.atan2(this.facing.x, this.facing.z);

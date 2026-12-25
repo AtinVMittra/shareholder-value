@@ -123,7 +123,9 @@ export class Combat {
           if (e.ally || e.dead || pr.skip?.includes(e)) continue;
           if (Math.hypot(e.pos.x - x, e.pos.z - z) < e.radius + pr.r + 0.2) {
             if (pr.bounce > 0) this.bounce(pr, e);
-            e.damage(pr.dmg, { x: pr.vx, z: pr.vz, norm: true }, 5);
+            const soft = pr.mail && e.cfg.mailMult; // some people cannot resist an email
+            if (soft) this.g.hud.float(e.pos, 'INBOX OVERLOAD', 'good');
+            e.damage(pr.dmg * (soft || 1), { x: pr.vx, z: pr.vz, norm: true }, 5);
             hit = true;
             break;
           }
@@ -138,7 +140,7 @@ export class Combat {
           this.ring(pr.mesh.position, pr.splash, 0xffffff, 0.25);
           for (const e of g.enemies) {
             if (e.ally || e.dead) continue;
-            if (Math.hypot(e.pos.x - x, e.pos.z - z) < pr.splash + e.radius) e.damage(8, null, 0);
+            if (Math.hypot(e.pos.x - x, e.pos.z - z) < pr.splash + e.radius) e.damage(9, null, 0);
           }
         }
         this.kill(this.projs, i);

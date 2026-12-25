@@ -122,12 +122,6 @@ body.touch #touch { display: block; }
   background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.3); pointer-events: none; }
 #knob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px;
   border-radius: 50%; background: rgba(255,255,255,.4); }
-#fire { position: fixed; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom));
-  width: 96px; height: 96px; border-radius: 50%; border: 3px solid rgba(255,255,255,.55); background: rgba(230,57,70,.78);
-  color: #fff; font: 800 20px system-ui, sans-serif; pointer-events: auto; touch-action: none;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
-#fire span { font-size: 10px; font-weight: 600; opacity: .92; max-width: 80px; text-align: center; }
-#fire.down { background: rgba(255,110,110,.95); transform: scale(.94); }
 #tbtns { position: fixed; right: calc(14px + env(safe-area-inset-right)); top: 124px; display: flex; gap: 6px; }
 #tbtns button { pointer-events: auto; min-width: 42px; height: 42px; padding: 0 10px; border-radius: 10px; font: 800 16px system-ui, sans-serif;
   color: #fff; background: rgba(12,15,24,.78); border: 1px solid rgba(255,255,255,.25); }
@@ -145,13 +139,12 @@ body.touch .slot i { font-size: 22px; }
 body.touch .slot b, body.touch .slot span { display: none; }
 body.touch .slot.locked { display: none; }
 #selbtn { position: fixed; right: calc(22px + env(safe-area-inset-right)); bottom: calc(122px + env(safe-area-inset-bottom));
-  width: 52px; height: 52px; border-radius: 50%; background: rgba(12,15,24,.88); border: 2px solid #3ddc84; color: #fff;
+  width: 52px; height: 52px; border-radius: 50%; background: rgba(12,15,24,.88); border: 2px solid #3ddc84; color: #fff; padding: 0;
   pointer-events: auto; touch-action: manipulation; display: flex; align-items: center; justify-content: center; }
 #selbtn i { font-style: normal; font-size: 24px; }
-#selbtn span { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); font-size: 10px; color: #3ddc84; }
+#selbtn span { position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%); padding: 0 5px; border-radius: 6px; font: 800 10px/14px system-ui, sans-serif; background: #3ddc84; color: #10131b; }
 @media (max-width: 760px), (max-height: 520px) {
   #tbtns { top: 96px; left: calc(8px + env(safe-area-inset-left)); right: auto; }
-  #fire { width: 88px; height: 88px; }
   body.touch .slots { bottom: calc(172px + env(safe-area-inset-bottom)); }
   #selbtn { right: calc(34px + env(safe-area-inset-right)); bottom: calc(112px + env(safe-area-inset-bottom)); }
 }
@@ -176,7 +169,7 @@ body.touch .slot.locked { display: none; }
 body.touch #toasts { left: calc(12px + env(safe-area-inset-left)); transform: none; align-items: flex-start; width: calc(100vw - 120px); top: 100px; }
 body.touch .toast { text-align: left; }
 
-/* ---------- Joystick icon, parallel to FIRE ---------- */
+/* ---------- Joystick icon, level with the attack buttons ---------- */
 #stickhint { position: fixed; left: calc(16px + env(safe-area-inset-left)); bottom: calc(16px + env(safe-area-inset-bottom));
   width: 96px; height: 96px; border-radius: 50%; border: 3px solid rgba(255,255,255,.4); background: rgba(255,255,255,.1);
   pointer-events: none; transition: opacity .12s; }
@@ -261,7 +254,7 @@ kbd { display: inline-block; min-width: 40px; margin: 2px; padding: 9px 0; text-
 body.touch .slot.locked.avail { display: none; }
 @media (max-width: 760px), (max-height: 520px) { #b-skills { min-width: 46px; padding: 4px 6px; } #b-skills small { display: none; } }
 
-/* Phone: the star floats beside the attack selector above FIRE. */
+/* Phone: the star floats above the attack buttons. */
 body.touch .row { display: contents; }
 body.touch #b-skills { position: fixed; right: calc(84px + env(safe-area-inset-right)); bottom: calc(122px + env(safe-area-inset-bottom));
   width: 52px; height: 52px; min-width: 0; padding: 0; border-radius: 50%; background: rgba(12,15,24,.88); border-color: rgba(255,255,255,.3); font-size: 26px; }
@@ -277,7 +270,6 @@ body.touch #b-skills small { display: none; }
 #pausefx.on { opacity: 1; }
 #pausefx span { position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%); padding: 5px 14px; border-radius: 999px;
   background: rgba(12,15,24,.85); border: 1px solid #4cc9f0; color: #4cc9f0; font: 800 12px system-ui, sans-serif; letter-spacing: .12em; white-space: nowrap; }
-#fire.cooling { opacity: .55; }
 body.touch #pausefx span { bottom: 40px; }
 
 /* ---------- End screen: score, name entry, leaderboard ---------- */
@@ -444,3 +436,56 @@ body.touch #pausefx span { bottom: 40px; }
 /* Drafts and the end screen fill small screens, so the HUD must not show through behind them. */
 #ui:has(#screen.show .draft) #hud, #ui:has(#screen.show .end) #hud { visibility: hidden; }
 .rv-btns .link { white-space: nowrap; }
+
+/* ---------- The two attacks ---------- */
+.slot.basic { border-color: rgba(255,255,255,.45); }
+.slot.basic b { font-size: 11px; line-height: 16px; white-space: nowrap; }
+.slot.nudge { border-color: #4cc9f0; animation: nudgeglow .8s ease-in-out infinite; }
+@keyframes nudgeglow { 50% { transform: scale(1.08); box-shadow: 0 0 0 6px rgba(76,201,240,.45); } }
+#mailhint { display: none; position: absolute; left: 50%; bottom: 118px; transform: translateX(-50%); padding: 8px 14px; border-radius: 10px;
+  background: #4cc9f0; color: #0c1220; font-size: 15px; white-space: nowrap; }
+#mailhint.on { display: block; }
+
+.atk { position: fixed; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; border-radius: 50%;
+  border: 3px solid rgba(255,255,255,.65); color: #fff; pointer-events: auto; touch-action: none; }
+.atk i { font-style: normal; font-size: 34px; line-height: 1; }
+.atk span { font: 800 12px system-ui, sans-serif; white-space: nowrap; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+.atk.down { transform: scale(.93); filter: brightness(1.25); }
+.atk.nudge { border-color: #fff; animation: nudgeglow .8s ease-in-out infinite; }
+#punch { right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + var(--lift) + env(safe-area-inset-bottom)); width: 96px; height: 96px; background: rgba(214,48,62,.88); }
+#mail { right: calc(124px + env(safe-area-inset-right)); bottom: calc(16px + var(--lift) + env(safe-area-inset-bottom)); width: 80px; height: 80px; background: rgba(24,110,190,.92); }
+#mail i { font-size: 28px; }
+#mail span { font-size: 11px; }
+body { --lift: 0px; }
+body.touch .slot.basic { display: none; } /* phones: they have their own big buttons, so the menu is only skills */
+body.touch #mailhint { left: auto; transform: none; right: calc(124px + env(safe-area-inset-right)); bottom: calc(108px + env(safe-area-inset-bottom)); }
+@media (max-width: 760px), (max-height: 520px) {
+  #punch { width: 88px; height: 88px; }
+  #mail { right: calc(114px + env(safe-area-inset-right)); width: 74px; height: 74px; }
+}
+/* Upright phones have no room for Burnout between the thumbs, so it runs along the bottom and the controls sit above it. */
+@media (max-width: 760px) and (orientation: portrait) {
+  body.touch { --lift: 26px; }
+  body.touch .burn { left: 16px; right: 16px; width: auto; transform: none; bottom: calc(12px + env(safe-area-inset-bottom)); }
+  #stickhint { bottom: calc(16px + var(--lift) + env(safe-area-inset-bottom)); }
+  #selbtn { bottom: calc(118px + var(--lift) + env(safe-area-inset-bottom)); }
+  body.touch #b-skills { bottom: calc(118px + var(--lift) + env(safe-area-inset-bottom)); }
+  body.touch .slots { bottom: calc(184px + var(--lift) + env(safe-area-inset-bottom)); }
+  body.touch #mailhint { right: 16px; bottom: calc(186px + var(--lift) + env(safe-area-inset-bottom)); }
+  body.touch #pausefx span { bottom: 240px; }
+}
+
+/* Tutorial: a small scene for each attack. */
+.demo { width: min(340px, 100%); }
+.scene { position: relative; display: flex; align-items: center; justify-content: center; gap: 4px; height: 74px; border-radius: 14px; background: #263149; font-size: 40px; }
+.scene i, .scene em { font-style: normal; line-height: 1; }
+.scene.far { justify-content: space-between; padding: 0 22px; }
+.scene em { font-size: 30px; }
+.scene.close em { animation: jab .8s ease-in-out infinite; }
+.scene.far em { position: absolute; left: 70px; animation: post 1.5s linear infinite; }
+@keyframes jab { 40% { transform: translateX(8px) scale(1.25); } }
+@keyframes post { 0% { left: 66px; opacity: 0; } 12%, 85% { opacity: 1; } 100% { left: calc(100% - 100px); opacity: 0; } }
+.demo-btn { display: inline-block; margin-top: 12px; padding: 7px 18px; border-radius: 999px; background: #ffd166; color: #10131b; font-weight: 800; font-size: 15px; }
+@media (prefers-reduced-motion: reduce) { .scene em, .atk.nudge, .slot.nudge { animation: none !important; } .scene.far em { left: 45%; } }
+@media (orientation: landscape) { body.touch #mailhint { right: calc(162px + env(safe-area-inset-right)); } }
+body.touch .slots { width: 244px; } /* all five skills in one row */

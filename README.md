@@ -6,8 +6,9 @@ to $1B before the quarter ends. Then face the Chief Vision Officer on the Execut
 
 ## Controls
 
-Attacks auto-aim at the nearest stakeholder you can see. You pick an attack, then fire it.
-Hard No also lunges you into range.
+You have two attacks from the start, and both auto-aim. **Hard No** lunges at people up close and shoves them back.
+**Reply-All** hits people across the room and anyone standing near them, and Tool Evangelists take double damage from it.
+Holding both uses whichever you pressed last.
 
 ### Keyboard and mouse
 
@@ -15,9 +16,9 @@ Hard No also lunges you into range.
 | --- | --- |
 | W A S D | Move |
 | Mouse | Aim (used when nothing is in sight) |
-| Left click (hold to repeat) | Fire the selected attack |
-| Right click | Reply-All, whatever is selected |
-| 1 to 7, or click the icon bar | Select an attack |
+| Left click or 1 (hold to repeat) | Hard No |
+| Right click or 2 (hold to repeat) | Reply-All |
+| 3 to 7, or click the icon bar | Use a skill |
 | J, K, L, U, I | Cast a skill instantly: Out of Office, Calendar Block, Delegate, Synergy Blast, Strategic Pause (unlock them with Tab). Space also triggers Out of Office. |
 | Tab, or click the ★ | Skill tree. The ★ and any skills you can unlock glow gold when you have a point to spend. |
 | Left / Right arrows | Rotate the camera |
@@ -25,19 +26,20 @@ Hard No also lunges you into range.
 | Esc or P | Pause |
 | M | Mute |
 
-Every time you press Clock In, a four-step tutorial (move, fire, skills, burnout) runs first. It cannot be skipped. You can reopen it from "How to play" on the pause screen.
+Every time you press Clock In, a five-step tutorial (move, Hard No, Reply-All, skills, burnout) runs first. It cannot be skipped. You can reopen it from "How to play" on the pause screen.
 
 ### Phone and tablet
 
 | Input | Action |
 | --- | --- |
 | Left thumb: joystick icon at the bottom left, or drag anywhere on the left side | Move |
-| Right thumb, hold FIRE | Use the selected attack |
-| Tap the round selector button above FIRE | Open the quick menu, then tap an attack to select it |
-| Star button, next to the attack selector | Skill tree. It pulses and shows a count when you have a point to spend. |
+| Right thumb, hold 👊 | Hard No |
+| Right thumb, hold ✉️ | Reply-All |
+| ⚡ button, once you have a skill | Open the skills menu, then tap a skill to use it |
+| Star button, above the attack buttons | Skill tree. It pulses and shows a count when you have a point to spend. |
 | II button | Pause |
 
-A skill fires once and then your selection returns to your last basic attack. The game works in portrait,
+The game works in portrait,
 but landscape is better. Add `?touch` to the URL to force the phone layout on a desktop browser.
 
 ## Promotion perks

@@ -21,7 +21,7 @@ export const TYPES = {
     },
   },
   evangelist: {
-    name: 'Tool Evangelist', hp: 45, speed: 5, keepDist: 11, value: 6, quips: Q.evangelist,
+    name: 'Tool Evangelist', mailMult: 2, hp: 45, speed: 5, keepDist: 11, value: 6, quips: Q.evangelist,
     look: person({ shirt: 0xff5d8f, prop: { w: 0.5, h: 0.06, d: 0.7, color: 0x222222 } }),
     tick(e, g, dt, dist) {
       if (e.cd <= 0 && dist < 20) {
