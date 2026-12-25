@@ -16,7 +16,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #141824; col
 .timer { font: 800 18px ui-monospace, Menlo, monospace; letter-spacing: .05em; }
 .timer.warn { color: #ff5d5d; animation: pulse .8s infinite; }
 .backlog { font: 800 30px ui-monospace, Menlo, monospace; color: #ff8fab; }
-.points { color: #ffd166; font-weight: 700; margin-top: 4px; animation: pulse 1s infinite; opacity: 1; }
 #h-chart { width: 100%; height: 56px; display: block; }
 
 .bar { height: 14px; background: rgba(255,255,255,.12); border-radius: 7px; overflow: hidden; }
@@ -77,14 +76,6 @@ h1.lose { color: #ff5d5d; }
 .btn:hover { filter: brightness(1.1); }
 .btn.small { margin: 0; padding: 8px 14px; font-size: 13px; }
 .btn:disabled { background: #555b6b; color: #a3a8b5; cursor: not-allowed; }
-.tree { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; text-align: left; }
-.skill { display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: rgba(255,255,255,.06);
-  border: 1px solid rgba(255,255,255,.12); border-radius: 10px; }
-.skill.has { border-color: #3ddc84; }
-.skill > div:nth-child(2) { flex: 1; }
-.skill h3 { margin: 0 0 2px; font-size: 16px; }
-.skill p { margin: 0; font-size: 13px; opacity: .8; }
-.skill .key { min-width: 54px; text-align: center; font-weight: 800; color: #ffd166; }
 .owned { color: #3ddc84; font-weight: 700; font-size: 13px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 18px 0; font-size: 12px; opacity: .95; }
 .stats b { display: block; font-size: 20px; color: #ffd166; }
@@ -125,28 +116,11 @@ body.touch #touch { display: block; }
 #tbtns { position: fixed; right: calc(14px + env(safe-area-inset-right)); top: 124px; display: flex; gap: 6px; }
 #tbtns button { pointer-events: auto; min-width: 42px; height: 42px; padding: 0 10px; border-radius: 10px; font: 800 16px system-ui, sans-serif;
   color: #fff; background: rgba(12,15,24,.78); border: 1px solid rgba(255,255,255,.25); }
-#tbtns i { font-style: normal; color: #ffd166; }
-#tbtns button.glow { border-color: #ffd166; animation: pulse 1s infinite; }
 body.touch .controls { font-size: 12px; }
 body.touch .bottom { left: 0; right: 0; bottom: 0; transform: none; width: auto; pointer-events: none; }
 body.touch .burn { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); width: min(220px, 30vw); margin: 0; }
-body.touch .slots { display: none; position: fixed; right: calc(12px + env(safe-area-inset-right)); bottom: calc(184px + env(safe-area-inset-bottom));
-  width: 196px; padding: 8px; flex-wrap: wrap; justify-content: flex-end; gap: 6px; pointer-events: auto;
-  background: rgba(12,15,24,.94); border: 1px solid rgba(255,255,255,.25); border-radius: 12px; }
-body.touch .slots.open { display: flex; }
-body.touch .slot { flex: none; width: 40px; height: 40px; max-width: none; padding: 0; display: flex; align-items: center; justify-content: center; }
-body.touch .slot i { font-size: 22px; }
-body.touch .slot b, body.touch .slot span { display: none; }
-body.touch .slot.locked { display: none; }
-#selbtn { position: fixed; right: calc(22px + env(safe-area-inset-right)); bottom: calc(122px + env(safe-area-inset-bottom));
-  width: 52px; height: 52px; border-radius: 50%; background: rgba(12,15,24,.88); border: 2px solid #3ddc84; color: #fff; padding: 0;
-  pointer-events: auto; touch-action: manipulation; display: flex; align-items: center; justify-content: center; }
-#selbtn i { font-style: normal; font-size: 24px; }
-#selbtn span { position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%); padding: 0 5px; border-radius: 6px; font: 800 10px/14px system-ui, sans-serif; background: #3ddc84; color: #10131b; }
 @media (max-width: 760px), (max-height: 520px) {
   #tbtns { top: 96px; left: calc(8px + env(safe-area-inset-left)); right: auto; }
-  body.touch .slots { bottom: calc(172px + env(safe-area-inset-bottom)); }
-  #selbtn { right: calc(34px + env(safe-area-inset-right)); bottom: calc(112px + env(safe-area-inset-bottom)); }
 }
 
 /* Short screens (landscape phones): keep every menu fully on screen. */
@@ -157,10 +131,6 @@ body.touch .slot.locked { display: none; }
   .tag { font-size: 13px; margin: 4px 0; }
   .controls { margin: 8px auto; padding: 8px 12px; gap: 3px 14px; }
   .btn { padding: 9px 26px; font-size: 16px; margin-top: 6px; }
-  .skill { padding: 6px 10px; }
-  .skill h3 { font-size: 14px; }
-  .skill p { font-size: 11px; }
-  .tree { margin: 8px 0; gap: 5px; }
   .stats { margin: 8px 0; }
   .stats b { font-size: 16px; }
 }
@@ -232,37 +202,10 @@ kbd { display: inline-block; min-width: 40px; margin: 2px; padding: 9px 0; text-
 }
 @media (max-width: 760px), (max-height: 520px) { body.touch #toasts { top: 146px; } }
 
-/* ---------- Skills star ---------- */
 .row { display: flex; gap: 8px; align-items: stretch; }
 .row .slots { flex: 1; min-width: 0; }
-#b-skills { position: relative; flex: none; min-width: 78px; padding: 6px 10px; border-radius: 8px; cursor: pointer; pointer-events: auto;
-  background: rgba(12,15,24,.78); border: 1px solid rgba(255,255,255,.18); color: #8d96a8; touch-action: manipulation;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
-#b-skills .star { font-size: 22px; line-height: 1; }
-#b-skills small { font: 700 9px system-ui, sans-serif; letter-spacing: .07em; text-transform: uppercase; white-space: nowrap; }
-#b-skills.glow { color: #ffd166; border-color: #ffd166; background: rgba(255,209,102,.14); animation: starpulse 1.1s ease-in-out infinite; }
-#b-pts { position: absolute; top: -8px; right: -8px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px;
-  background: #ffd166; color: #10131b; font: 800 13px system-ui, sans-serif; font-style: normal;
-  display: flex; align-items: center; justify-content: center; }
-#b-pts:empty { display: none; }
-@keyframes starpulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,209,102,.55); } 50% { transform: scale(1.06); box-shadow: 0 0 0 9px rgba(255,209,102,0); } }
-/* Locked skills you could unlock right now get a pulsing gold outline. */
-.slot.locked.avail { opacity: 1; border: 2px solid #ffd166; background: rgba(255,209,102,.18); animation: slotglow 1.1s ease-in-out infinite; }
-.slot.locked.avail::after { content: 'NEW'; position: absolute; top: 2px; right: 3px; padding: 1px 4px; border-radius: 4px;
-  background: #ffd166; color: #10131b; font: 800 8px system-ui, sans-serif; letter-spacing: .05em; }
-@keyframes slotglow { 0%, 100% { box-shadow: inset 0 0 0 rgba(255,209,102,0); } 50% { box-shadow: inset 0 0 12px rgba(255,209,102,.75); } }
-body.touch .slot.locked.avail { display: none; }
-@media (max-width: 760px), (max-height: 520px) { #b-skills { min-width: 46px; padding: 4px 6px; } #b-skills small { display: none; } }
 
-/* Phone: the star floats above the attack buttons. */
 body.touch .row { display: contents; }
-body.touch #b-skills { position: fixed; right: calc(84px + env(safe-area-inset-right)); bottom: calc(122px + env(safe-area-inset-bottom));
-  width: 52px; height: 52px; min-width: 0; padding: 0; border-radius: 50%; background: rgba(12,15,24,.88); border-color: rgba(255,255,255,.3); font-size: 26px; }
-body.touch #b-skills.glow { background: rgba(12,15,24,.88); border-color: #ffd166; }
-body.touch #b-skills small { display: none; }
-@media (max-width: 760px), (max-height: 520px) {
-  body.touch #b-skills { right: calc(96px + env(safe-area-inset-right)); bottom: calc(112px + env(safe-area-inset-bottom)); }
-}
 
 /* ---------- Strategic Pause feedback and skill cooldown ---------- */
 #pausefx { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s;
@@ -311,7 +254,7 @@ body.touch #pausefx span { bottom: 40px; }
 /* ---------- Skill unlocked: a big celebration ---------- */
 #unlockfx { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; overflow: hidden; cursor: pointer;
   background: radial-gradient(circle at center, rgba(84,60,12,.97) 0, rgba(10,12,20,.97) 72%); }
-#unlockfx.show { display: flex; animation: ufade 3.4s forwards; }
+#unlockfx.show { display: flex; pointer-events: auto; animation: ufade 2.3s forwards; }
 @keyframes ufade { 0% { opacity: 0; } 7% { opacity: 1; } 86% { opacity: 1; } 100% { opacity: 0; } }
 #unlockfx .rays { position: absolute; width: 150vmax; height: 150vmax; animation: spin 14s linear infinite;
   background: repeating-conic-gradient(from 0deg, rgba(255,209,102,.2) 0 8deg, transparent 8deg 16deg);
@@ -334,9 +277,6 @@ body.touch #pausefx span { bottom: 40px; }
 .slot.fresh { border-color: #3ddc84; background: rgba(61,220,132,.2); animation: freshpop .9s ease-in-out infinite; }
 .slot.fresh::after { content: 'NEW'; position: absolute; top: 2px; right: 3px; padding: 1px 4px; border-radius: 4px; background: #3ddc84; color: #10131b; font: 800 8px system-ui, sans-serif; }
 @keyframes freshpop { 50% { transform: translateY(-3px); box-shadow: inset 0 0 12px rgba(61,220,132,.8); } }
-#selbtn.fresh { border-color: #ffd166; animation: starpulse .9s ease-in-out infinite; }
-.skill.flash { animation: skillflash 1.2s ease-out 2; }
-@keyframes skillflash { 0%, 100% { box-shadow: 0 0 0 0 rgba(61,220,132,0); } 40% { box-shadow: 0 0 0 6px rgba(61,220,132,.55); background: rgba(61,220,132,.25); } }
 #card .gain { display: inline-block; margin-top: 10px; padding: 5px 16px; border-radius: 999px; background: #ffd166; color: #10131b; font: 800 14px system-ui, sans-serif; letter-spacing: .06em; }
 
 /* ---------- Promotion draft ---------- */
@@ -442,9 +382,9 @@ body.touch #pausefx span { bottom: 40px; }
 .slot.basic b { font-size: 11px; line-height: 16px; white-space: nowrap; }
 .slot.nudge { border-color: #4cc9f0; animation: nudgeglow .8s ease-in-out infinite; }
 @keyframes nudgeglow { 50% { transform: scale(1.08); box-shadow: 0 0 0 6px rgba(76,201,240,.45); } }
-#mailhint { display: none; position: absolute; left: 50%; bottom: 118px; transform: translateX(-50%); padding: 8px 14px; border-radius: 10px;
+#hint { display: none; position: absolute; left: 50%; bottom: 118px; transform: translateX(-50%); padding: 8px 14px; border-radius: 10px;
   background: #4cc9f0; color: #0c1220; font-size: 15px; white-space: nowrap; }
-#mailhint.on { display: block; }
+#hint.on { display: block; }
 
 .atk { position: fixed; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; border-radius: 50%;
   border: 3px solid rgba(255,255,255,.65); color: #fff; pointer-events: auto; touch-action: none; }
@@ -457,8 +397,7 @@ body.touch #pausefx span { bottom: 40px; }
 #mail i { font-size: 28px; }
 #mail span { font-size: 11px; }
 body { --lift: 0px; }
-body.touch .slot.basic { display: none; } /* phones: they have their own big buttons, so the menu is only skills */
-body.touch #mailhint { left: auto; transform: none; right: calc(124px + env(safe-area-inset-right)); bottom: calc(108px + env(safe-area-inset-bottom)); }
+body.touch #hint { left: auto; transform: none; right: calc(124px + env(safe-area-inset-right)); bottom: calc(108px + env(safe-area-inset-bottom)); }
 @media (max-width: 760px), (max-height: 520px) {
   #punch { width: 88px; height: 88px; }
   #mail { right: calc(114px + env(safe-area-inset-right)); width: 74px; height: 74px; }
@@ -468,10 +407,7 @@ body.touch #mailhint { left: auto; transform: none; right: calc(124px + env(safe
   body.touch { --lift: 26px; }
   body.touch .burn { left: 16px; right: 16px; width: auto; transform: none; bottom: calc(12px + env(safe-area-inset-bottom)); }
   #stickhint { bottom: calc(16px + var(--lift) + env(safe-area-inset-bottom)); }
-  #selbtn { bottom: calc(118px + var(--lift) + env(safe-area-inset-bottom)); }
-  body.touch #b-skills { bottom: calc(118px + var(--lift) + env(safe-area-inset-bottom)); }
-  body.touch .slots { bottom: calc(184px + var(--lift) + env(safe-area-inset-bottom)); }
-  body.touch #mailhint { right: 16px; bottom: calc(186px + var(--lift) + env(safe-area-inset-bottom)); }
+  body.touch #hint { right: 16px; bottom: calc(186px + var(--lift) + env(safe-area-inset-bottom)); }
   body.touch #pausefx span { bottom: 240px; }
 }
 
@@ -487,5 +423,51 @@ body.touch #mailhint { left: auto; transform: none; right: calc(124px + env(safe
 @keyframes post { 0% { left: 66px; opacity: 0; } 12%, 85% { opacity: 1; } 100% { left: calc(100% - 100px); opacity: 0; } }
 .demo-btn { display: inline-block; margin-top: 12px; padding: 7px 18px; border-radius: 999px; background: #ffd166; color: #10131b; font-weight: 800; font-size: 15px; }
 @media (prefers-reduced-motion: reduce) { .scene em, .atk.nudge, .slot.nudge { animation: none !important; } .scene.far em { left: 45%; } }
-@media (orientation: landscape) { body.touch #mailhint { right: calc(162px + env(safe-area-inset-right)); } }
-body.touch .slots { width: 244px; } /* all five skills in one row */
+
+/* ---------- The skill button and its fan ---------- */
+body.touch .slots { display: none; } /* phones use the attack buttons and the fan instead of the bar */
+#selbtn { position: fixed; right: calc(32px + env(safe-area-inset-right)); bottom: calc(124px + var(--lift) + env(safe-area-inset-bottom)); width: 60px; height: 60px; padding: 0;
+  border-radius: 50%; background: rgba(12,15,24,.9); border: 3px solid #3ddc84; color: #fff; pointer-events: auto; touch-action: none;
+  display: flex; align-items: center; justify-content: center; }
+#selbtn i { font-style: normal; font-size: 28px; line-height: 1; }
+#selbtn span { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); padding: 0 6px; border-radius: 7px; font: 800 11px/15px system-ui, sans-serif; background: #3ddc84; color: #10131b; }
+#selbtn.cooling { border-color: #6c778c; }
+#selbtn.cooling i { opacity: .45; }
+#selbtn.cooling span { background: #6c778c; }
+#selbtn.nudge { animation: skillnudge .8s ease-in-out infinite; }
+@keyframes skillnudge { 50% { transform: scale(1.12); box-shadow: 0 0 0 9px rgba(61,220,132,.4); } }
+@media (max-width: 760px), (max-height: 520px) { #selbtn { right: calc(30px + env(safe-area-inset-right)); bottom: calc(116px + var(--lift) + env(safe-area-inset-bottom)); } }
+
+#fan { position: fixed; inset: 0; z-index: 5; visibility: hidden; opacity: 0; transition: opacity .1s, visibility 0s .1s;
+  background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), rgba(9,14,28,.88) 150px, rgba(9,14,28,.42) 340px); }
+#fan.on { visibility: visible; opacity: 1; transition: opacity .1s; }
+.f-item { position: absolute; width: 60px; height: 60px; margin: -30px 0 0 -30px; padding: 0; border-radius: 50%; border: 3px solid #3ddc84; background: #1b2438; color: #fff;
+  pointer-events: none; touch-action: none; display: flex; align-items: center; justify-content: center; transform: scale(.4); transition: transform .12s ease-out, background .08s; }
+#fan.on .f-item { pointer-events: auto; transform: none; }
+.f-item i { font-style: normal; font-size: 28px; line-height: 1; }
+.f-item b { position: absolute; font: 800 19px system-ui, sans-serif; }
+.f-item.cooling { border-color: #6c778c; color: #dfe5ef; }
+.f-item.cooling i { opacity: .18; }
+.f-item.locked { border: 2px dashed #4a556b; background: #141b2b; }
+.f-item.locked i { opacity: .2; filter: grayscale(1); }
+#fan.on .f-item.pick { transform: scale(1.25); z-index: 1; border-color: #fff; background: #3ddc84; }
+#fan.on .f-item.pick.cooling, #fan.on .f-item.pick.locked { background: #39445b; }
+.f-mid { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; border: 2px dashed #9fb0c9; background: #0d1322; color: #dfe5ef;
+  display: flex; align-items: center; justify-content: center; font: 700 12px system-ui, sans-serif; }
+.f-label { position: absolute; width: max-content; max-width: min(290px, 60vw); text-align: right; text-shadow: 0 2px 6px #000; }
+.f-label b { display: block; font-size: 24px; font-weight: 900; line-height: 1.1; }
+.f-label span { font-size: 15px; }
+body.fan-open .atk, body.fan-open #selbtn { opacity: .25; }
+body.fan-open .bubble, body.fan-open #toasts { visibility: hidden; }
+
+/* Choosing a skill at a promotion */
+.hand.skills { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.sheet:has(.hand.skills) { width: min(1080px, 100%); }
+.perk.skillcard { --c: #3ddc84; }
+@media (max-width: 640px) and (orientation: portrait) {
+  .hand.skills { grid-template-columns: minmax(0, 1fr); }
+  .perk.skillcard { grid-template-columns: 58px minmax(0, 1fr); }
+  .perk.skillcard > i { grid-row: 1; }
+  .perk.skillcard .p-body { grid-row: 1; }
+}
+@media (prefers-reduced-motion: reduce) { #selbtn.nudge { animation: none; } .f-item { transition: none; } }

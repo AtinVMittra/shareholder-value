@@ -1,5 +1,5 @@
 // Phone controls: a joystick on the left thumb, a button for each of the two attacks on the right thumb,
-// and, once a skill is unlocked, a button that opens the skills menu.
+// and, once a skill is unlocked, a button for the skill fan (see fan.js).
 export function initTouch(g) {
   const hud = document.getElementById('hud');
   const wrap = document.createElement('div');
@@ -7,7 +7,7 @@ export function initTouch(g) {
   wrap.innerHTML = `
     <div id="stickhint" aria-hidden="true"><i>▲</i><i>▼</i><i>◀</i><i>▶</i><div class="pad"></div></div>
     <div id="stick" style="display:none"><div id="knob"></div></div>
-    <button id="selbtn" type="button" aria-label="Use a skill" style="display:none"><i>⚡</i><span>Skills</span></button>
+    <button id="selbtn" type="button" aria-label="Skills: hold and slide" style="display:none"><i>⚡</i><span>Skills</span></button>
     <button id="mail" class="atk" type="button"><i>✉️</i><span>Reply-All</span></button>
     <button id="punch" class="atk" type="button"><i>👊</i><span>Hard No</span></button>
     <div id="tbtns">
@@ -16,13 +16,12 @@ export function initTouch(g) {
   hud.appendChild(wrap);
 
   const $ = (id) => document.getElementById(id);
-  const stickEl = $('stick'), knob = $('knob'), hint = $('stickhint'), slots = $('h-slots');
+  const stickEl = $('stick'), knob = $('knob'), hint = $('stickhint');
   const canvas = g.renderer.domElement;
   const R = 58;
   let sid = null, ox = 0, oy = 0;
 
   const isTouchy = (e) => e.pointerType === 'touch' || g.forceTouch;
-  const closeMenu = () => slots.classList.remove('open');
 
   function endStick() {
     sid = null;
@@ -71,7 +70,6 @@ export function initTouch(g) {
   }
 
   canvas.addEventListener('pointerdown', (e) => {
-    closeMenu();
     if (!isTouchy(e) || g.state !== 'play') return;
     if (e.clientX > innerWidth * 0.62) return; // the right side belongs to the right thumb
     // A new touch on the left always takes over, so a stick that missed its lift-off can never stay stuck.
@@ -97,7 +95,6 @@ export function initTouch(g) {
     };
     el.addEventListener('pointerdown', (e) => {
       if (g.state !== 'play') return;
-      closeMenu();
       pid = e.pointerId;
       g.press(attack);
       el.classList.add('down');
@@ -125,13 +122,12 @@ export function initTouch(g) {
   }
   document.addEventListener('visibilitychange', () => document.hidden && g.clearInput());
 
-  $('selbtn').addEventListener('click', () => slots.classList.toggle('open'));
   $('b-pause').addEventListener('click', () => g.pause());
 
   g.clearInput = () => {
     endStick();
     attacksOff();
-    closeMenu();
+    g.fan?.reset();
     g.input.keys.clear();
     g.input.attacks = [];
   };

@@ -12,7 +12,6 @@ export class Economy {
     this.g = g;
     this.sv = 0; // in $M
     this.rank = 0;
-    this.points = 0;
     this.backlog = 0;
     this.closed = 0;
     this.kills = 0;
@@ -65,15 +64,11 @@ export class Economy {
   promote() {
     const g = this.g;
     this.rank++;
-    this.points++;
     const r = RANKS[this.rank];
     g.audio.sfx('promo');
     g.hud.float(g.player.pos, 'PROMOTED!', 'good');
-    // Pick a perk first, then the title card reminds you about the skill point.
-    g.perks.offer({
-      kicker: 'PROMOTED', title: r.title, sub: r.blurb,
-      after: () => g.hud.titleCard('PROMOTED', r.title, r.blurb, g.touch ? '+1 SKILL POINT · tap the star' : '+1 SKILL POINT · press Tab'),
-    });
+    // Pick a perk, then a skill.
+    g.perks.offer({ kicker: 'PROMOTED', title: r.title, sub: r.blurb, skill: true });
     for (const name of g.world.unlock(this.rank)) g.hud.toast(`Badge access granted: ${name}`);
     if (this.rank === 1) g.spawn('reorg', 15, -20);
     if (this.rank === 3) g.spawn('legacy', 45, 22);
@@ -81,7 +76,6 @@ export class Economy {
       g.spawn('cvo', 50, -20);
       g.hud.toast('The Earnings Call is live. Report to the Executive Floor.');
     }
-    g.hud.toast(g.touch ? 'Skill point earned. Tap the star to spend it.' : 'Skill point earned. Press Tab to spend it.');
   }
 
   closeTicket(i) {

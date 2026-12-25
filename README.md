@@ -19,8 +19,8 @@ Holding both uses whichever you pressed last.
 | Left click or 1 (hold to repeat) | Hard No |
 | Right click or 2 (hold to repeat) | Reply-All |
 | 3 to 7, or click the icon bar | Use a skill |
-| J, K, L, U, I | Cast a skill instantly: Out of Office, Calendar Block, Delegate, Synergy Blast, Strategic Pause (unlock them with Tab). Space also triggers Out of Office. |
-| Tab, or click the ★ | Skill tree. The ★ and any skills you can unlock glow gold when you have a point to spend. |
+| J, K, L, U, I | Cast a skill instantly: Out of Office, Calendar Block, Delegate, Synergy Blast, Strategic Pause (each promotion unlocks one). Space also triggers Out of Office. |
+| Hold E | Skill fan: the game nearly stops. Move the mouse towards a skill, then let go of E (or click) to use it. |
 | Left / Right arrows | Rotate the camera |
 | Scroll | Zoom |
 | Esc or P | Pause |
@@ -35,8 +35,7 @@ Every time you press Clock In, a five-step tutorial (move, Hard No, Reply-All, s
 | Left thumb: joystick icon at the bottom left, or drag anywhere on the left side | Move |
 | Right thumb, hold 👊 | Hard No |
 | Right thumb, hold ✉️ | Reply-All |
-| ⚡ button, once you have a skill | Open the skills menu, then tap a skill to use it |
-| Star button, above the attack buttons | Skill tree. It pulses and shows a count when you have a point to spend. |
+| Right thumb, hold ⚡ (once you have a skill) | Skill fan: the game nearly stops. Slide towards a skill and let go to use it, or let go in the middle to cancel. You can also tap ⚡, then tap a skill. |
 | II button | Pause |
 
 The game works in portrait,
@@ -46,7 +45,7 @@ but landscape is better. Add `?touch` to the URL to force the phone layout on a 
 
 Every promotion, and each mini-boss you beat, offers 3 random perks. Pick one with a click, a tap or the 1 to 3 keys.
 You can ask for new options once per run (R, or the button). Red perks are strong but come with a catch.
-Perks last for the run and are separate from skill points. Stakeholders get tougher with each perk you hold.
+A promotion then lets you choose one of the five skills. Perks last for the run. Stakeholders get tougher with each perk you hold.
 
 ## Performance Review
 
@@ -77,6 +76,7 @@ To build it yourself, run `npm run build`. This writes a static site to `dist/` 
 - `src/skills.js`: the five unlockable skills.
 - `src/data/perks.js` and `src/perks.js`: the perks' text and odds, and what they do.
 - `src/data/feedback.js` and `src/review.js`: the Performance Review's writing and drawing.
+- `src/fan.js`: the skill fan and its slow motion.
 - `src/economy.js`: Shareholder Value, promotions, the backlog and the quarter timer.
 - `src/world/office.js`: the floor plan and furniture.
 

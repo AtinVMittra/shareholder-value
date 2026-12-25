@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PERKS, RARITY, STYLES } from './data/perks.js';
+import { SKILLS } from './skills.js';
 import { rand } from './util.js';
 
 const HAND = 3;
@@ -14,6 +15,7 @@ export class Perks {
     this.owned = []; // perk objects, in the order they were picked
     this.ids = new Set();
     this.queue = []; // drafts waiting to be shown
+    this.mode = 'perk'; // which draft screen is up: perk | skill | cheer
     this.hand = [];
     this.rerolls = REROLLS;
     this.delay = 0;
@@ -29,7 +31,7 @@ export class Perks {
   }
 
   // --- Drafting ---
-  // draft: { kicker, title, sub, after } where `after` runs once the pick is made.
+  // draft: { kicker, title, sub, skill }. With `skill`, choosing a skill follows the perk.
   offer(draft) {
     if (!this.queue.length) this.delay = OPEN_DELAY;
     this.queue.push(draft);
@@ -55,9 +57,10 @@ export class Perks {
     const g = this.g;
     this.hand = [];
     this.deal();
-    if (!this.hand.length) return this.finish();
+    if (!this.hand.length) return this.next();
     g.clearInput();
     g.state = 'draft';
+    this.mode = 'perk';
     this.openedAt = performance.now();
     g.hud.showDraft(this.queue[0], this.hand, this.rerolls);
   }
@@ -67,7 +70,7 @@ export class Perks {
   }
 
   reroll() {
-    if (!this.ready() || this.rerolls <= 0) return;
+    if (this.mode !== 'perk' || !this.ready() || this.rerolls <= 0) return;
     this.rerolls--;
     this.deal();
     this.openedAt = performance.now();
@@ -76,24 +79,48 @@ export class Perks {
   }
 
   choose(i) {
+    if (this.mode === 'skill') return this.chooseSkill(i);
+    if (this.mode !== 'perk') return;
     const p = this.hand[i];
     if (!p || !this.ready()) return;
     this.g.audio.sfx('unlock');
     this.grant(p);
-    this.finish();
+    this.next();
+  }
+
+  // After the perk: a promotion also comes with a skill.
+  next() {
+    const g = this.g;
+    this.left = SKILLS.filter((s) => !g.skills.unlocked.has(s.id));
+    if (!this.queue[0]?.skill || !this.left.length) return this.finish();
+    g.clearInput();
+    g.state = 'draft';
+    this.mode = 'skill';
+    this.openedAt = performance.now();
+    if (this.left.length === 1) this.learn(this.left[0]); // nothing to choose between
+    else g.hud.showSkills(this.left);
+  }
+
+  chooseSkill(i) {
+    if (this.mode === 'skill' && this.left[i] && this.ready()) this.learn(this.left[i]);
+  }
+
+  learn(s) {
+    this.mode = 'cheer';
+    this.g.skills.unlock(s.id);
+    this.g.hud.hideScreen(); // the celebration has the screen to itself
+    this.g.hud.celebrateUnlock(s.id, () => this.mode === 'cheer' && this.finish());
   }
 
   finish() {
-    const g = this.g, d = this.queue.shift();
+    const g = this.g;
+    this.queue.shift();
     this.hand = [];
-    if (this.queue.length) {
-      d?.after?.();
-      return this.open();
-    }
+    this.mode = 'perk';
+    if (this.queue.length) return this.open();
     g.state = 'play';
     g.hud.hideScreen();
     g.player.hitCd = Math.max(g.player.hitCd, 1); // a second to find your feet again
-    d?.after?.();
   }
 
   grant(p) {

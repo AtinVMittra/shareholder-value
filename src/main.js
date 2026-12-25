@@ -15,6 +15,7 @@ import { Q } from './data/quips.js';
 import { pick } from './util.js';
 import { ATTACKS } from './skills.js';
 import { initTouch } from './touch.js';
+import { Fan } from './fan.js';
 
 // --- Renderer, scene, lights ---
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -41,7 +42,7 @@ scene.add(sun, sun.target);
 // --- Game state shared by every system ---
 const g = {
   scene, camera, renderer,
-  state: 'title', // title | play | paused | tree | draft | over
+  state: 'title', // title | play | paused | draft | over
   time: 0,
   timeScale: 1,
   shake: 0,
@@ -67,6 +68,7 @@ g.economy = new Economy(g);
 g.skills = new Skills(g);
 g.perks = new Perks(g);
 initTouch(g);
+g.fan = new Fan(g);
 g.spawner = new Spawner(g);
 g.registry = { ...TYPES, ...BOSSES };
 g.spawn = (type, x, z) => {
@@ -76,6 +78,7 @@ g.spawn = (type, x, z) => {
 };
 g.end = (kind) => {
   if (g.state === 'over') return;
+  g.clearInput();
   g.state = 'over';
   g.hud.showEnd(kind);
   g.audio.sfx(kind === 'win' ? 'promo' : 'over');
@@ -85,12 +88,6 @@ g.release = (id) => (g.input.attacks = g.input.attacks.filter((a) => a !== id));
 g.press = (id) => {
   g.release(id);
   g.input.attacks.push(id);
-};
-g.openTree = () => {
-  if (g.state !== 'play') return;
-  g.clearInput();
-  g.state = 'tree';
-  g.hud.showTree();
 };
 g.pause = () => {
   if (g.state !== 'play') return;
@@ -114,10 +111,6 @@ g.hud.on.resume = () => {
   g.input.keys.clear();
 };
 g.hud.on.restart = () => location.reload();
-g.hud.on.unlock = (id) => {
-  if (g.skills.unlock(id)) g.hud.celebrateUnlock(id);
-  g.hud.showTree();
-};
 g.hud.on.perk = (i) => g.perks.choose(+i);
 g.hud.on.reroll = () => g.perks.reroll();
 g.hud.showTitle();
@@ -135,20 +128,21 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Enter') g.hud.onEnter();
   } else if (g.state === 'play') {
     g.input.keys.add(e.code);
-    if (e.code === 'Tab') g.openTree();
+    if (e.code === 'KeyE') g.fan.key(true);
     else if (e.code === 'Escape' || e.code === 'KeyP') g.pause();
     else if (e.code in ATTACK_KEYS) g.press(ATTACK_KEYS[e.code]);
     else if (/^Digit[3-7]$/.test(e.code)) g.skills.castId(ATTACKS[+e.code.slice(5) - 1].id);
     else g.skills.use(e.code);
   } else if (g.state === 'draft') {
-    if (/^(Digit|Numpad)[1-3]$/.test(e.code)) g.perks.choose(+e.code.slice(-1) - 1);
+    if (/^(Digit|Numpad)[1-5]$/.test(e.code)) g.perks.choose(+e.code.slice(-1) - 1);
     else if (e.code === 'KeyR') g.perks.reroll();
-  } else if (g.state === 'tree' || g.state === 'paused') {
-    if (['Tab', 'Escape', 'KeyP'].includes(e.code)) g.hud.on.resume();
+  } else if (g.state === 'paused') {
+    if (['Escape', 'KeyP'].includes(e.code)) g.hud.on.resume();
   }
 });
 addEventListener('keyup', (e) => {
   g.input.keys.delete(e.code);
+  if (e.code === 'KeyE') g.fan.key(false);
   if (e.code in ATTACK_KEYS) g.release(ATTACK_KEYS[e.code]);
 });
 addEventListener('blur', () => g.clearInput());
@@ -277,7 +271,10 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
-  if (g.state === 'play') update(dt);
+  if (g.state === 'play') {
+    g.fan.update(dt);
+    update(dt * g.fan.speed); // everything slows together, you included
+  }
   else if (g.state === 'title' || g.state === 'over') g.camYaw += dt * 0.08; // slow showcase orbit
   updateCamera(dt);
   if (g.state !== 'title') g.hud.update(dt);

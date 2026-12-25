@@ -46,17 +46,15 @@ export class Hud {
           <div class="small">BACKLOG</div>
           <div class="backlog" id="h-backlog"></div>
           <div class="small" id="h-zone"></div>
-          <div class="small points hidden" id="h-points"></div>
         </div>
         <div class="bottom">
           <div class="burn"><span>BURNOUT</span><div class="bar"><div id="h-burn"></div></div></div>
           <div class="row">
-            <button id="b-skills" type="button" aria-label="Skills"><span class="star">★</span><small id="b-label">Skills · Tab</small><i id="b-pts"></i></button>
             <div class="slots" id="h-slots"></div>
           </div>
         </div>
         <div id="pausefx"><span id="pausefx-t"></span></div>
-        <div id="mailhint" role="status"><b>Too far to punch?</b> Send an email.</div>
+        <div id="hint" role="status"></div>
         <div id="toasts"></div>
         <div id="card"><div class="kicker"></div><div class="title"></div><div class="sub"></div><div class="gain"></div></div>
         <div id="layer"></div>
@@ -75,7 +73,6 @@ export class Hud {
       .map((s) => `<div class="slot${s.basic ? ' basic' : ''}" data-id="${s.id}" title="${s.name}"><div class="cd"></div><i>${s.icon}</i><b>${s.key}</b><span>${s.name}</span></div>`)
       .join('');
     this.slotEls = [...this.el('h-slots').children];
-    this.el('b-skills').addEventListener('click', () => this.g.openTree());
     // Attacks on the bar work like the mouse buttons: press and hold.
     this.el('h-slots').addEventListener('pointerdown', (e) => {
       const slot = e.target.closest('.slot.basic');
@@ -92,13 +89,10 @@ export class Hud {
       const slot = e.target.closest('.slot');
       if (!slot || slot.classList.contains('basic') || this.g.state !== 'play') return;
       if (slot.classList.contains('locked')) {
-        // A locked skill: jump straight to the skill tree if there is a point to spend.
-        if (this.g.economy.points > 0) this.g.openTree();
-        else this.toast('Locked. Your next promotion earns a skill point.');
+        this.toast('Locked. Your next promotion comes with a skill.');
         return;
       }
       this.g.skills.castId(slot.dataset.id);
-      this.el('h-slots').classList.remove('open'); // phones: using a skill closes the menu
     });
   }
 
@@ -173,9 +167,6 @@ export class Hud {
     this.el('h-obj').textContent = next ? 'Drive Shareholder Value to $1B before the quarter ends' : 'Defeat the Chief Vision Officer on the Executive Floor';
     this.el('h-backlog').textContent = eco.backlog;
     this.el('h-zone').textContent = zoneAt(p.pos.x, p.pos.z).name;
-    const pts = this.el('h-points');
-    pts.classList.toggle('hidden', eco.points <= 0);
-    pts.textContent = `${g.touch ? 'Tap ★' : 'Tab'}: ${eco.points} skill point${eco.points > 1 ? 's' : ''}`;
     this.el('h-burn').style.width = `${p.burnout}%`;
 
     if (this.fresh) {
@@ -183,7 +174,6 @@ export class Hud {
       // The "new" glow ends once the skill is used, or after a few seconds.
       if (this.fresh.t <= 0 || g.skills.cds[this.fresh.id] > 0) this.fresh = null;
     }
-    this.el('selbtn')?.classList.toggle('fresh', !!this.fresh);
     this.slotEls.forEach((el) => {
       const id = el.dataset.id;
       el.classList.toggle('fresh', !!this.fresh && this.fresh.id === id);
@@ -193,31 +183,38 @@ export class Hud {
       else {
         const locked = !g.skills.unlocked.has(id);
         el.classList.toggle('locked', locked);
-        el.classList.toggle('avail', locked && eco.points > 0); // can be unlocked right now
         k = g.skills.cds[id] / g.perks.cooldown(SKILLS.find((s) => s.id === id).cd);
       }
       if (el.classList.contains('basic')) el.classList.toggle('sel', g.input.attacks.at(-1) === id);
       el.firstChild.style.height = `${Math.max(0, Math.min(1, k)) * 100}%`;
     });
-    const skillBtn = this.el('selbtn'); // phones: only there once you have a skill to use
-    if (skillBtn) skillBtn.style.display = g.skills.unlocked.size ? '' : 'none';
-    // Nudge anyone who has not sent an email yet, at the moment an email is the right answer.
+    const skillBtn = this.el('selbtn'), ready = SKILLS.some((s) => g.skills.unlocked.has(s.id) && !(g.skills.cds[s.id] > 0));
+    skillBtn.style.display = g.skills.unlocked.size ? '' : 'none'; // phones: only there once you have a skill
+    skillBtn.classList.toggle('cooling', !ready);
+    // One-time nudges, each at the moment it is useful: send an email, then use a skill.
     this.nudgeT = (this.nudgeT || 0) - dt;
     if (this.nudgeT <= 0) {
       this.nudgeT = 0.25;
-      const show = g.state === 'play' && !p.mailed && g.time > 3 && p.shouldMail();
-      this.hintHold = show ? 6 : Math.max(0, (this.hintHold || 0) - 1); // linger, so it does not flicker
-      const on = !p.mailed && this.hintHold > 0;
-      this.el('mailhint').classList.toggle('on', on);
-      this.el('mail')?.classList.toggle('nudge', on);
-      this.slotEls[1].classList.toggle('nudge', on);
+      const live = g.state === 'play' && g.time > 3 && !g.fan.isOpen;
+      let want = null;
+      if (live && !p.mailed && p.shouldMail()) want = 'mail';
+      else if (live && ready && !g.skills.used && p.pickTarget(9)) want = 'skill';
+      if (want) [this.hint, this.hintHold] = [want, 6];
+      else this.hintHold = Math.max(0, (this.hintHold || 0) - 1); // linger, so it does not flicker
+      const done = this.hint === 'mail' ? p.mailed : g.skills.used;
+      const on = !done && this.hintHold > 0 && !g.fan.isOpen ? this.hint : null;
+      if (on !== this.hintOn) {
+        this.hintOn = on;
+        const first = SKILLS.find((s) => g.skills.unlocked.has(s.id));
+        if (on) this.el('hint').innerHTML = on === 'mail' ? '<b>Too far to punch?</b> Send an email.'
+          : g.touch ? '<b>Hold ⚡ and slide</b> to use a skill' : `<b>Press ${first.key}</b> for ${first.name}, or hold E`;
+        this.el('hint').classList.toggle('on', !!on);
+        this.el('mail').classList.toggle('nudge', on === 'mail');
+        skillBtn.classList.toggle('nudge', on === 'skill');
+        for (const el of this.slotEls) el.classList.toggle('nudge', on === 'mail' ? el.dataset.id === 'shot' : on === 'skill' && el.dataset.id === first.id);
+      }
     }
 
-    // The skills star: dim normally, pulsing gold with a count whenever a skill point is waiting.
-    const has = eco.points > 0;
-    this.el('b-pts').textContent = has ? String(eco.points) : '';
-    this.el('b-skills').classList.toggle('glow', has);
-    this.el('b-label').textContent = has ? 'New skill! Tab' : 'Skills · Tab';
     // Strategic Pause: tint the screen and count it down.
     const pausing = g.skills.pauseT > 0;
     this.el('pausefx').classList.toggle('on', pausing);
@@ -386,8 +383,8 @@ export class Hud {
         title: 'Skills',
         art: `<div class="chips">${icons}</div>`,
         text: (t
-          ? 'Promotions earn skill points, and the <b>★</b> above your attacks glows when you have one to spend. Tap it to unlock a skill, then tap <b>⚡</b> to use it.'
-          : 'Promotions earn skill points. The <b>★</b> and the skills you can unlock glow gold: press <b>Tab</b> to unlock them. Use them with <b>J K L U I</b>, or click them on the bar.'),
+          ? 'Every promotion gives you a skill. <b>Hold ⚡</b>, slide to one and let go. The game nearly stops while you choose.'
+          : 'Every promotion gives you a skill. Use them with <b>J K L U I</b>, or <b>hold E</b> to slow the game and choose with the mouse.'),
       },
       {
         title: 'Reduce burnout',
@@ -427,20 +424,21 @@ export class Hud {
     else this.showTitle();
   }
 
-  showTree() {
-    const g = this.g, pts = g.economy.points;
-    const cards = SKILLS.map((s) => {
-      const has = g.skills.unlocked.has(s.id);
-      const btn = has
-        ? '<span class="owned">Unlocked</span>'
-        : `<button class="btn small" data-act="unlock" data-arg="${s.id}" ${pts > 0 ? '' : 'disabled'}>Unlock</button>`;
-      return `<div class="skill ${has ? 'has' : ''}${this.flashId === s.id ? ' flash' : ''}"><div class="key">${this.g.touch ? s.icon : s.key}</div><div><h3>${s.name}</h3><p>${s.desc}</p></div>${btn}</div>`;
-    }).join('');
-    this.flashId = null;
-    this.show(`<h1>CAREER DEVELOPMENT PLAN</h1>
-      <p class="tag">Skill points available: <b>${pts}</b>. You earn one with every promotion.</p>
-      <div class="tree">${cards}</div>
-      <button class="btn" data-act="resume">Back to Work</button>`);
+  // The second half of a promotion: choose a skill.
+  showSkills(left) {
+    this.kind = 'draft';
+    const cards = left.map((s, i) => `<button type="button" class="perk skillcard" data-act="perk" data-arg="${i}" style="--i:${i}">
+        <i>${s.icon}</i>
+        <span class="p-body"><b>${s.name}</b><span class="p-desc">${s.short}</span></span>
+        ${this.g.touch ? '' : `<kbd>${i + 1}</kbd>`}
+      </button>`).join('');
+    this.show(`<div class="draft">
+      <div class="d-kick">AND A NEW SKILL</div>
+      <h1>Choose a skill to learn</h1>
+      <p class="tag">${this.g.touch ? 'Use it any time: hold ⚡, slide and let go.' : 'Use it any time with its key, or hold E.'}</p>
+      <div class="hand skills" style="--n:${left.length}">${cards}</div>
+    </div>`);
+    this.screen.scrollTop = 0;
   }
 
   showEnd(kind) {
@@ -543,10 +541,11 @@ export class Hud {
   }
 
   // ---- Skill unlocked: a big celebration over whatever screen is up ----
-  celebrateUnlock(id) {
+  // `done` runs once, when it ends or is tapped away.
+  celebrateUnlock(id, done) {
     const s = SKILLS.find((k) => k.id === id);
     if (!s) return;
-    const hint = this.g.touch ? 'Tap <b>⚡</b> to use it' : `Press <b>${s.key}</b> or click it on the bar`;
+    const hint = this.g.touch ? '<b>Hold ⚡</b> and slide to use it' : `Press <b>${s.key}</b> or hold <b>E</b>`;
     const colors = ['#ffd166', '#3ddc84', '#4cc9f0', '#ff8fab', '#c77dff'];
     const confetti = Array.from({ length: 34 }, (_, i) => {
       const dx = Math.round((Math.random() - 0.5) * 120), dy = Math.round(-10 + Math.random() * 70);
@@ -556,14 +555,22 @@ export class Hud {
     fx.innerHTML = `<div class="rays"></div>${confetti}
       <div class="u-card"><div class="u-kick">SKILL UNLOCKED</div><div class="u-icon">${s.icon}</div>
       <div class="u-name">${s.name}</div><div class="u-desc">${s.desc}</div><div class="u-hint">${hint}</div></div>`;
-    fx.onclick = () => fx.classList.remove('show');
+    let over = false;
+    const end = () => {
+      if (over) return;
+      over = true;
+      clearTimeout(this.fxTimer);
+      fx.classList.remove('show');
+      done?.();
+    };
+    const shown = performance.now();
+    fx.onclick = () => performance.now() - shown > 400 && end();
     fx.classList.remove('show');
     void fx.offsetWidth; // restart the animation
     fx.classList.add('show');
     clearTimeout(this.fxTimer);
-    this.fxTimer = setTimeout(() => fx.classList.remove('show'), 3400);
+    this.fxTimer = setTimeout(end, 2300);
     this.fresh = { id, t: 12 };
-    this.flashId = id;
     try {
       navigator.vibrate?.([40, 50, 90]);
     } catch {

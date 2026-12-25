@@ -1,11 +1,11 @@
 import { Q } from './data/quips.js';
 
 export const SKILLS = [
-  { id: 'dash', name: 'Out of Office', icon: '💨', key: 'J', code: 'KeyJ', alt: 'Space', cd: 4, desc: 'Dash away and turn invisible for a moment. Your auto-reply handles the rest.' },
-  { id: 'shield', name: 'Calendar Block', icon: '📅', key: 'K', code: 'KeyK', cd: 14, desc: '"Focus time" blocks all damage, slows and pulls for 4 seconds.' },
-  { id: 'delegate', name: 'Delegate', icon: '👉', key: 'L', code: 'KeyL', cd: 16, desc: 'Turn the nearest stakeholder into an ally for 10 seconds. It is their problem now.' },
-  { id: 'blast', name: 'Synergy Blast', icon: '💥', key: 'U', code: 'KeyU', cd: 12, desc: 'A shockwave of pure alignment damages and knocks back everyone nearby.' },
-  { id: 'pause', name: 'Strategic Pause', icon: '⏸️', key: 'I', code: 'KeyI', cd: 25, desc: 'Slow every stakeholder to a crawl for 5 seconds while you "take this offline".' },
+  { id: 'dash', name: 'Out of Office', short: 'Dash away and vanish for a moment', icon: '💨', key: 'J', code: 'KeyJ', alt: 'Space', cd: 4, desc: 'Dash away and turn invisible for a moment. Your auto-reply handles the rest.' },
+  { id: 'shield', name: 'Calendar Block', short: 'Block all damage for 4 seconds', icon: '📅', key: 'K', code: 'KeyK', cd: 14, desc: '"Focus time" blocks all damage, slows and pulls for 4 seconds.' },
+  { id: 'delegate', name: 'Delegate', short: 'Turn the nearest person into an ally', icon: '👉', key: 'L', code: 'KeyL', cd: 16, desc: 'Turn the nearest stakeholder into an ally for 10 seconds. It is their problem now.' },
+  { id: 'blast', name: 'Synergy Blast', short: 'Knock back everyone nearby', icon: '💥', key: 'U', code: 'KeyU', cd: 12, desc: 'A shockwave of pure alignment damages and knocks back everyone nearby.' },
+  { id: 'pause', name: 'Strategic Pause', short: 'Slow everyone else for 5 seconds', icon: '⏸️', key: 'I', code: 'KeyI', cd: 25, desc: 'Slow every stakeholder to a crawl for 5 seconds while you "take this offline".' },
 ];
 
 // Everything on the attack bar: the two attacks you always have, then the skills.
@@ -32,11 +32,11 @@ export class Skills {
     this.noteT = {};
     for (const s of SKILLS) this.cds[s.id] = 0;
     this.pauseT = 0;
+    this.used = false; // has any skill been used yet this run?
   }
 
   unlock(id) {
-    if (this.unlocked.has(id) || this.g.economy.points <= 0) return false;
-    this.g.economy.points--;
+    if (this.unlocked.has(id)) return false;
     this.unlocked.add(id);
     this.g.audio.sfx('unlock');
     return true;
@@ -107,6 +107,7 @@ export class Skills {
       g.hud.toast(Q.pause);
     }
 
+    this.used = true;
     this.cds[s.id] = g.perks.cooldown(s.cd);
     g.audio.sfx('skill');
     g.hud.float(p.pos, CALLOUT[s.id], 'good');
