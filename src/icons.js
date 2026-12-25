@@ -1,11 +1,10 @@
-// Every icon in the game, drawn for it: black ink over one spot of colour that is printed slightly off register,
-// like a cheap office leaflet. 48 x 48. Each entry is [colour, spot shapes, ink lines, solid ink (optional)].
-const R = '#e8483b', Y = '#ffc629', B = '#57a5e0', G = '#58b06c', P = '#f28fb0', T = '#c9a26b', V = '#a98bd8';
+// Every icon in the game, drawn for it: photocopied line art, with one swipe of marker that missed the lines a little. 48 x 48. Each entry is [colour, spot shapes, ink lines, solid ink (optional)].
+const R = '#ff1f7d', Y = '#eaff00', B = '#00c2ff', G = '#00e676', P = '#ff1f7d', T = '#ff8a1f', V = '#b061ff';
 
 const ART = {
   // Attacks and skills
-  no: [R, 'M13 25V12h5V7h5V5h5v3h6v16l5-3 3 3-9 17H20z', 'M13 27V13a2.5 2.5 0 0 1 5 0v9M18 21V8.500a2.500 2.500 0 0 1 5 0V21M23 20V7.500a2.500 2.500 0 0 1 5 0V21M28 21V11a2.500 2.500 0 0 1 5 0v15l4-4c3-2 6 1 4 4l-7 11c-2 4-5 6-10 6-7 0-11-4-11-11v-5'],
-  mail: [B, 'M6 12h36v25H6z', 'M6 12h36v25H6zM6 13l18 14 18-14M6 36l13-13M42 36 29 23'],
+  no: [T, 'M13 25V12h5V7h5V5h5v3h6v16l5-3 3 3-9 17H20z', 'M13 27V13a2.5 2.5 0 0 1 5 0v9M18 21V8.500a2.500 2.500 0 0 1 5 0V21M23 20V7.500a2.500 2.500 0 0 1 5 0V21M28 21V11a2.500 2.500 0 0 1 5 0v15l4-4c3-2 6 1 4 4l-7 11c-2 4-5 6-10 6-7 0-11-4-11-11v-5'],
+  mail: [T, 'M6 12h36v25H6z', 'M6 12h36v25H6zM6 13l18 14 18-14M6 36l13-13M42 36 29 23'],
   suitcase: [Y, 'M6 17h36v22H6z', 'M6 17h36v22H6zM17 17v-6h14v6M6 26h15M27 26h15M21 23h6v6h-6z'],
   calendar: [R, 'M7 9h34v9H7z', 'M7 9h34v31H7zM7 18h34M15 5v8M33 5v8M14 25h5M22 25h5M30 25h5M14 32h5M22 32h5'],
   handoff: [Y, 'M5 15h13l3 4h16v20H5z', 'M5 39V15h13l3 4h16v7M5 39h20M28 33h15M37 27l6 6-6 6'],
@@ -58,19 +57,18 @@ const ART = {
   folder: [T, 'M5 12h14l4 5h20v23H5z', 'M5 12h14l4 5h20v23H5zM5 23h38'],
   duel: [R, 'M6 11h19v14H6z', 'M6 11h19v14H6zM23 23h19v14H23zM11 31v7h7M37 17v-7h-7M8 35l3 3 3-3M34 13l3-3 3 3', ''],
   team: [B, 'M8 33c0-9 14-9 14 0v7H8zM26 33c0-9 14-9 14 0v7H26z', 'M15 13a5.500 5.500 0 1 0 .1 0zM33 13a5.500 5.500 0 1 0 .1 0zM6 40v-6c0-10 18-10 18 0v6M24 34c0-10 18-10 18 0v6M4 40h40'],
-  you: [B, 'M10 28h28v14H10z', 'M16 8h16v14H16zM10 42V28h28v14M20 28l4 6 4-6M21 14v2M27 14v2'],
-  them: [Y, 'M10 28h28v14H10z', 'M16 8h16v14H16zM10 42V28h28v14M21 14v2M27 14v2M20 19h8M33 27l9-9'],
+  you: [Y, 'M10 28h28v14H10z', 'M16 8h16v14H16zM10 42V28h28v14M20 28l4 6 4-6M21 14v2M27 14v2'],
+  them: [R, 'M10 28h28v14H10z', 'M16 8h16v14H16zM10 42V28h28v14M21 14v2M27 14v2M20 19h8M33 27l9-9'],
   mouseL: [B, 'M12 6h12v15H12z', 'M12 6h24v36H12zM12 21h24M24 6v15'],
   mouseR: [B, 'M24 6h12v15H24z', 'M12 6h24v36H12zM12 21h24M24 6v15'],
 };
 
-const INK = '#17191e';
-export function svg(name, size = 48) {
+export function svg(name, size = 48, ink = 'currentColor') {
   const [color, spot, lines, solid] = ART[name] || ART.badge;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true">` +
-    `<path d="${spot}" fill="${color}" transform="translate(2.200 2)"/>` +
-    `<path d="${lines}" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="square" stroke-linejoin="round"/>` +
-    `${solid ? `<path d="${solid}" fill="${INK}"/>` : ''}</svg>`;
+    `<path d="${spot}" fill="${color}" transform="translate(3 2.600)"/>` +
+    `<path d="${lines}" fill="none" stroke="${ink}" stroke-width="3.6" stroke-linecap="square" stroke-linejoin="round"/>` +
+    `${solid ? `<path d="${solid}" fill="${ink}"/>` : ''}</svg>`;
 }
 
 // In the page: <span class="ic">, sized by the font size around it.
@@ -81,7 +79,7 @@ const images = {};
 export function preloadIcons() {
   for (const name of Object.keys(ART)) {
     images[name] = new Image();
-    images[name].src = `data:image/svg+xml,${encodeURIComponent(svg(name, 96))}`;
+    images[name].src = `data:image/svg+xml,${encodeURIComponent(svg(name, 96, '#0e0e10'))}`;
   }
 }
 export const iconImage = (name) => (images[name]?.complete && images[name].naturalWidth ? images[name] : null);

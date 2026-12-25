@@ -131,7 +131,7 @@ export class Fan {
     l.textAlign = toRight ? 'left' : 'right';
     l.bottom = `${innerHeight - (side ? y - 20 : above)}px`;
     this.el.style.setProperty('--x', `${x}px`);
-    this.el.style.setProperty('--y', `${y}px`);
+    this.el.style.setProperty('--y0', `${y}px`);
     this.el.classList.add('on');
     document.body.classList.add('fan-open');
     this.g.audio.sfx('select');

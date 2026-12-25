@@ -2,8 +2,9 @@ import { fmtSV } from './util.js';
 import { RANKS, ENDINGS } from './data/quips.js';
 import { JOBS, HATS, GOALS } from './data/career.js';
 import { submitScore, fetchBoard, cleanName, savedName, savedTeam, MAX_NAME } from './leaderboard.js';
-import { ReviewCard, reviewText } from './review.js';
+import { ReviewCard, PHOTO, reviewText } from './review.js';
 import { icon } from './icons.js';
+import { drawSmear } from './smear.js';
 import { today, dayNumber, policyFor, jobFor, dailyResult, dailyText, dailyLink, challengeLink, cleanTeam, teamFromLink } from './run.js';
 
 export const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -37,9 +38,20 @@ export class Screens {
   show(html, cls = '') {
     this.pressed = null;
     this.screen.innerHTML = `<div class="sheet ${cls}">${html}</div>`;
+    // Which colour of paper this is printed on. See styles.css.
+    Object.assign(this.screen.dataset, { kind: this.kind, mode: this.g.perks?.mode || '', end: /end|board/.test(this.kind) ? this.endKind : '' });
     this.screen.classList.add('show');
+    this.paper(getComputedStyle(this.screen).getPropertyValue('--page'));
+    if (this.printed !== this.kind) this.replay(this.el('lamp'));
+    this.printed = this.kind;
     this.screen.scrollTop = 0;
     this.bind(this.screen);
+  }
+
+  // The office behind the menu is printed on the same paper.
+  paper(css) {
+    const n = parseInt(css.trim().slice(1), 16);
+    this.g.paper.set((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
   }
 
   bind(root) {
@@ -56,6 +68,8 @@ export class Screens {
   hideScreen() {
     this.screen.classList.remove('show');
     this.screen.innerHTML = '';
+    this.printed = null;
+    this.paper('#fbfbf6');
     this.hud.classList.remove('hidden');
   }
 
@@ -90,21 +104,35 @@ export class Screens {
     const { career } = this.g, name = savedName(), done = dailyResult();
     const met = career.data.goals.length;
     this.show(`<div class="timecard">
-      <div class="tc-hole"></div>
-      <h1 class="logo">Shareholder<span>Value</span></h1>
-      <div class="tc-sub">Employee time card. Do not fold. Do not dream.</div>
+      <h1 class="logo" aria-label="Shareholder Value"><canvas></canvas></h1>
+      <div class="tc-left"><p class="brief">Battle stakeholders. Close tickets. Get more tickets. Deliver $1B before the quarter ends.</p>
       <dl class="fields">
         <div><dt>Employee</dt><dd>${esc(name || 'Name pending')}</dd></div>
         <div><dt>Position</dt><dd>${career.job.name}</dd></div>
         <div><dt>Best score</dt><dd>${career.data.best ? fmtNum(career.data.best) : 'None yet'}</dd></div>
-      </dl>
-      <p class="brief">Battle stakeholders. Close tickets. Get more tickets. Deliver <b>$1B</b> before the quarter ends.</p>
-      <div class="tc-in"><button class="btn big" data-act="begin">Clock In</button><div class="tc-stamp" id="tc-stamp"></div></div>
+      </dl></div>
+      <div class="tc-in"><button class="btn" data-act="begin">Clock In</button><div class="tc-stamp" id="tc-stamp"></div>
       <div class="ticks">
         <button class="tick${done ? ' done' : ''}" data-act="standup"><i></i><span><b>Daily Standup</b> ${done ? `${points(done.score)} today` : policyFor(today()).name}</span></button>
         <button class="tick" data-act="file"><i></i><span><b>Employee File</b> ${met} of ${GOALS.length} goals met</span></button>
-      </div>
+      </div></div>
     </div>`, 'card');
+    this.runLogo();
+  }
+
+  // The title keeps slipping on the glass for as long as you look at it.
+  runLogo() {
+    const canvas = this.screen.querySelector('.logo canvas'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const draw = (ms) => {
+      if (!canvas.isConnected) return;
+      const box = canvas.parentNode.clientWidth, tall = innerHeight > innerWidth, short = innerHeight <= 520;
+      const w = Math.round(Math.min(box, 1180) * Math.min(devicePixelRatio, 2));
+      // Tall letters on a phone, wide ones on a computer: the title always fills the space there is.
+      const k = short ? 1 : tall ? 1.15 : Math.min(1, (innerHeight * 0.42) / (box * 0.38));
+      drawSmear(canvas, [['SHAREHOLDER', tall || short ? 'extra-condensed' : 'condensed', tall ? 1.25 : 0.9], ['VALUE', tall || short ? 'condensed' : 'expanded', tall ? 0.95 : 0.9]], w, ms / 1000, { squash: k });
+      if (!still) requestAnimationFrame(draw);
+    };
+    draw(0);
   }
 
   // The clock stamps your card, then the day begins.
@@ -305,7 +333,7 @@ export class Screens {
     this.endKind = kind;
     const { economy: eco, run, career } = this.g, e = ENDINGS[kind], won = kind === 'win';
     this.score = { ...sc, won };
-    this.review = new ReviewCard(this.g, kind);
+    this.review = new ReviewCard(this.g, kind, this.g.snapshot(PHOTO.w, PHOTO.h));
     this.review.link = run.day ? dailyLink() : null; // normal runs get a challenge link, made when the name is known
     const parts = [`${fmtSV(eco.sv)} Shareholder Value`];
     if (won) parts.push(`+${fmtNum(sc.bonus)} bonus`);

@@ -16,9 +16,6 @@ export class Hud extends Screens {
     this.floats = [];
     const ui = document.getElementById('ui');
     ui.innerHTML = `
-      <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="ink" x="-5%" y="-5%" width="110%" height="110%">
-        <feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.500" result="d"/>
-        <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="1" seed="9"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -9 6.600"/><feComposite in="d" operator="in"/></filter></svg>
       <div id="hud" class="hidden">
         <div id="singe"></div>
         <div id="badge">
@@ -42,7 +39,7 @@ export class Hud extends Screens {
         <div id="layer"></div>
         <div id="jolt"></div>
       </div>
-      <div id="screen"></div>`;
+      <div id="screen"></div><div id="lamp"></div>`;
     const cache = {};
     this.el = (id) => (cache[id]?.isConnected ? cache[id] : (cache[id] = document.getElementById(id)));
     this.hud = this.el('hud');
@@ -107,11 +104,10 @@ export class Hud extends Screens {
     el.classList.add(cls);
   }
 
-  // A big rubber stamp over the action.
+  // A few words, highlighted, over the action.
   callout(text) {
     const el = this.el('callout');
     el.textContent = text;
-    el.style.setProperty('--r', `${(Math.random() * 10 - 7).toFixed(1)}deg`);
     this.replay(el);
   }
 
@@ -197,7 +193,7 @@ export class Hud extends Screens {
     this.el('h-backlog').textContent = eco.backlog;
     this.el('h-burn').style.width = `${100 - p.burnout}%`;
     this.el('h-burn').classList.toggle('hot', p.burnout > 65);
-    this.el('singe').style.opacity = Math.max(0, (p.burnout - 65) / 35); // the edges of the screen warn you too
+    this.el('singe').style.setProperty('--w', `${Math.max(0, (p.burnout - 65) / 35) * 16}px`); // the edges of the screen warn you too
 
     // Synergy
     const combo = this.el('combo');

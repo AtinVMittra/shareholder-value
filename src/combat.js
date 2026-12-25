@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { pointBlocked } from './util.js';
+import { INK } from './ink.js';
 
 // Attacks, projectiles, floor hazards and short-lived visual effects.
 export class Combat {
@@ -12,10 +13,10 @@ export class Combat {
     this.mailGeo = new THREE.BoxGeometry(1.3, 0.8, 0.15);
     this.ringGeo = new THREE.RingGeometry(0.86, 1, 28);
     this.ringGeo.rotateX(-Math.PI / 2);
-    this.arcGeo = new THREE.RingGeometry(1.1, 3.4, 10, 1, Math.PI / 2 - 1.2, 2.4);
+    this.arcGeo = new THREE.RingGeometry(2.5, 3.4, 12, 1, Math.PI / 2 - 1.2, 2.4);
     this.arcGeo.rotateX(-Math.PI / 2);
     this.paperGeo = new THREE.PlaneGeometry(0.42, 0.56);
-    this.paperMats = [0xffffff, 0xffffff, 0xfff0a8, 0xf9c6d6].map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
+    this.paperMats = [0xffffff, 0xffffff, 0xffffff, INK.you].map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
     this.sheets = [];
     this.puddleGeo = new THREE.CylinderGeometry(1, 1, 0.06, 14);
   }
@@ -33,13 +34,14 @@ export class Combat {
       e.damage(dmg, dir, kb);
       hits++;
     }
-    const m = new THREE.Mesh(this.arcGeo, new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+    const m = new THREE.Mesh(this.arcGeo, new THREE.MeshBasicMaterial({ color: INK.you, side: THREE.DoubleSide }));
     m.position.set(origin.x, 1.1, origin.z);
     const reach = range / 3.4; // the arc is drawn for the standard reach
     // The arc is built around +Z after the flat rotation; turn it to face `dir`.
     m.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI;
     g.scene.add(m);
-    this.fx.push({ mesh: m, t: 0, dur: 0.16, step: (k) => { m.material.opacity = 0.8 * (1 - k); m.scale.setScalar(reach * (0.8 + k * 0.4)); } });
+    this.fx.push({ mesh: m, t: 0, dur: 0.16, step: (k) => { m.scale.setScalar(reach * (0.75 + k * 0.4)); m.position.y = 1.1 - k * 0.5; } });
+    if (hits) g.marks.swipe(origin.x + dir.x * range * 0.7, origin.z + dir.z * range * 0.7, { x: -dir.z, z: dir.x }, 1.5 + Math.random());
     g.audio.sfx('swing');
     return hits;
   }
@@ -79,7 +81,7 @@ export class Combat {
     if (!best) return;
     const x = pr.mesh.position.x, z = pr.mesh.position.z;
     const dx = best.pos.x - x, dz = best.pos.z - z, l = Math.hypot(dx, dz) || 1;
-    this.shoot({ x, z, dir: { x: dx / l, z: dz / l }, speed: 26, dmg: pr.dmg, friendly: true, color: 0xffe066, size: 0.45, splash: pr.splash, life: 0.8, mail: true, bounce: pr.bounce - 1, skip });
+    this.shoot({ x, z, dir: { x: dx / l, z: dz / l }, speed: 26, dmg: pr.dmg, friendly: true, color: INK.you, size: 0.45, splash: pr.splash, life: 0.8, mail: true, bounce: pr.bounce - 1, skip });
   }
 
   // Paperwork goes everywhere when somebody is let go.
@@ -95,7 +97,7 @@ export class Combat {
   }
 
   addPuddle(x, z) {
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 });
+    const mat = new THREE.MeshBasicMaterial({ color: INK.threat, transparent: true, opacity: 0.35 });
     const mesh = new THREE.Mesh(this.puddleGeo, mat);
     mesh.scale.set(1.9, 1, 1.9);
     mesh.position.set(x, 0.05, z);
@@ -152,7 +154,8 @@ export class Combat {
       if (hit) {
         if (pr.friendly && pr.splash && pr.life > 0) {
           // "Reply-All": everyone nearby gets a copy.
-          this.ring(pr.mesh.position, pr.splash, 0xffffff, 0.25);
+          this.ring(pr.mesh.position, pr.splash, INK.you, 0.25);
+          g.marks.splat(pr.mesh.position, 0.45);
           for (const e of g.enemies) {
             if (e.ally || e.dead) continue;
             if (Math.hypot(e.pos.x - x, e.pos.z - z) < pr.splash + e.radius) e.damage(9, null, 0);

@@ -1,3 +1,5 @@
+import { INK } from './ink.js';
+
 
 export const SKILLS = [
   { id: 'dash', name: 'Out of Office', short: 'Dash and vanish', icon: 'suitcase', key: 'J', code: 'KeyJ', alt: 'Space', cd: 4 },
@@ -102,7 +104,7 @@ export class Skills {
     } else if (s.id === 'shield') {
       p.shieldT = 4;
     } else if (s.id === 'blast') {
-      g.combat.blast(p.pos, 9, 45, 0x4cc9f0);
+      g.combat.blast(p.pos, 9, 45, INK.skill);
     } else if (s.id === 'pause') {
       this.pauseT = 5;
     }

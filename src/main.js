@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import '@fontsource-variable/libre-franklin/wght.css';
+import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource/courier-prime/latin-400.css';
 import '@fontsource/courier-prime/latin-700.css';
 import '@fontsource/reenie-beanie/latin-400.css';
@@ -23,15 +23,16 @@ import { initTouch } from './touch.js';
 import { Fan } from './fan.js';
 import { Career } from './career.js';
 import { preloadIcons } from './icons.js';
+import { Photocopier, Marks, INK } from './ink.js';
 import { normalRun, dailyRun, challengeRun, saveDaily, readChallenge, openDaily } from './run.js';
 
 // Signs and posters are painted once, so give the fonts a moment to arrive first.
-const fonts = ['800 20px "Libre Franklin Variable"', '400 20px "Courier Prime"', '700 20px "Courier Prime"', '20px "Reenie Beanie"'];
+const fonts = ['900 20px "Archivo Variable"', '400 20px "Courier Prime"', '700 20px "Courier Prime"', '20px "Reenie Beanie"'];
 await Promise.race([Promise.all(fonts.map((f) => document.fonts.load(f))).catch(() => {}), new Promise((ok) => setTimeout(ok, 1500))]);
 preloadIcons();
 
 // --- Renderer, scene, lights ---
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 // Phones (coarse pointer) get cheaper rendering; `?touch` forces the phone layout for testing.
 const forceTouch = new URLSearchParams(location.search).has('touch');
 const coarse = forceTouch || matchMedia('(pointer: coarse)').matches;
@@ -42,9 +43,10 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.getElementById('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x22302c);
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 300);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x556070, 1.25));
+scene.background = new THREE.Color(0x0e0e10);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 2, 160);
+const copier = new Photocopier(renderer, camera, coarse ? 0 : 4);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a8a, 1.35));
 const sun = new THREE.DirectionalLight(0xffffff, 1.7);
 sun.castShadow = true;
 sun.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);
@@ -52,12 +54,19 @@ Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, n
 sun.shadow.camera.updateProjectionMatrix();
 scene.add(sun, sun.target);
 
+function resize() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+
 const camTarget = new THREE.Vector3();
 
 // --- Game state shared by every system ---
 const g = {
   scene: null, // everything belonging to the current run; swapped for a new one on restart
   camera, renderer,
+  paper: new THREE.Vector3(1, 1, 1), // the colour of paper in the copier
   state: 'title', // title | play | paused | draft | offer | over
   hitStop: 0,
   time: 0,
@@ -101,6 +110,7 @@ g.setUp = (run) => {
   Object.assign(g, { enemies: [], zone: null, time: 0, timeScale: 1, shake: 0, hitStop: 0, checkT: 0 });
   g.career.fresh = [];
   g.world = buildOffice(g.scene);
+  g.marks = new Marks(g.scene);
   g.combat = new Combat(g);
   g.player = new Player(g);
   g.economy = new Economy(g);
@@ -116,6 +126,25 @@ g.spawn = (type, x, z) => {
   const e = new Enemy(g, g.registry[type], x, z);
   g.enemies.push(e);
   return e;
+};
+// A close-up of the player at this moment, for the Performance Review.
+g.snapshot = (w, h) => {
+  const canvas = document.createElement('canvas'), ratio = renderer.getPixelRatio(), p = g.player, f = p.facing, yaw = Math.atan2(f.x, f.z) + 0.5;
+  Object.assign(canvas, { width: w, height: h });
+  renderer.setPixelRatio(1);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  camera.position.set(p.pos.x + Math.sin(yaw) * 7, 6, p.pos.z + Math.cos(yaw) * 7);
+  camera.lookAt(p.pos.x, 1.3, p.pos.z);
+  copier.set('burn', 0);
+  copier.set('negative', 0);
+  copier.set('paper', new THREE.Vector3(1, 1, 1));
+  copier.render(scene);
+  canvas.getContext('2d').drawImage(renderer.domElement, 0, 0);
+  renderer.setPixelRatio(ratio);
+  resize();
+  return canvas;
 };
 g.end = (kind) => {
   if (g.state === 'over') return;
@@ -156,12 +185,24 @@ g.start = () => {
   g.audio.init();
   g.state = 'play';
   g.hud.hideScreen();
+  for (const e of g.enemies) if (e.extra) e.retire();
   const { job, policy } = g.run;
   if (job.skill) g.skills.unlock(job.skill);
   for (const id of [job.perk, policy?.perk]) if (id) g.perks.grant(PERKS.find((p) => p.id === id));
   if (job.sv) g.economy.addSV(job.sv);
 };
 g.hud.on.start = () => g.start();
+// The crowd on the title page. They leave when you clock in, then come back one by one.
+g.crowd = () => {
+  const p = g.player.pos;
+  [['quickask', 3.2, -1.2], ['evangelist', -3.4, -2], ['process', 0.6, -4], ['magnet', -3, 2.6], ['quickask', 4.6, 2.4], ['quickask', -6, 0.8], ['auditor', 6.6, -3.4]].forEach(([type, x, z]) => {
+    const e = g.spawn(type, p.x + x, p.z + z);
+    e.extra = true;
+    e.group.rotation.y = Math.atan2(-x, -z);
+    if (type === 'auditor') e.ring.visible = false;
+  });
+  for (let i = 0; i < 9; i++) g.marks.splat({ x: p.x - 9 + i * 2.2, z: p.z - 5 + ((i * 7) % 11) }, 1 + (i % 3) * 0.4);
+};
 const startWith = (run) => {
   g.setUp(run);
   if (g.taught) g.start();
@@ -173,7 +214,10 @@ g.hud.on.begin = () => g.hud.punchIn(() => {
   startWith(normalRun(g.career.job));
 });
 // A new job or hat shows up on the character behind the menu straight away.
-g.hud.on.refit = () => g.setUp(normalRun(g.career.job));
+g.hud.on.refit = () => {
+  g.setUp(normalRun(g.career.job));
+  g.crowd();
+};
 g.hud.on.daily = () => startWith(dailyRun());
 g.hud.on.accept = () => startWith(challengeRun(g.challenge));
 // Straight into another run, with no menu in between.
@@ -184,6 +228,7 @@ g.hud.on.restart = () => {
 };
 g.hud.on.home = () => {
   g.setUp(normalRun(g.career.job));
+  g.crowd();
   g.state = 'title';
   g.hud.showTitle();
 };
@@ -202,6 +247,7 @@ g.hud.on.resume = () => {
 g.hud.on.perk = (i) => g.perks.choose(+i);
 g.challenge = readChallenge();
 g.setUp(normalRun(g.career.job));
+g.crowd();
 if (g.challenge) g.hud.showChallenge();
 else if (openDaily) g.hud.showStandup();
 else g.hud.showTitle();
@@ -257,11 +303,7 @@ addEventListener('mouseup', (e) => !g.touch && e.button in ATTACK_BUTTONS && g.r
 // Right click is an attack, except on the Performance Review image, which people need to be able to save.
 addEventListener('contextmenu', (e) => e.target.id !== 'rv-img' && e.preventDefault());
 addEventListener('wheel', (e) => (g.camDist = Math.max(10, Math.min(30, g.camDist + e.deltaY * 0.01))), { passive: true });
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
+addEventListener('resize', resize);
 
 // --- Per-frame update ---
 const raycaster = new THREE.Raycaster();
@@ -271,7 +313,7 @@ function updateCamera(dt) {
   const p = g.player.pos;
   camTarget.lerp(p, Math.min(1, dt * 8));
   const pitch = 0.92;
-  const dist = g.camDist * (camera.aspect < 1 ? 1.35 : 1); // pull back on tall (portrait) screens
+  const dist = (g.state === 'title' ? 15 : g.camDist) * (camera.aspect < 1 ? 1.35 : 1); // pull back on tall (portrait) screens
   const h = Math.cos(pitch) * dist, y = Math.sin(pitch) * dist;
   let sx = 0, sz = 0;
   if (g.shake > 0) {
@@ -280,7 +322,7 @@ function updateCamera(dt) {
     sz = (Math.random() - 0.5) * g.shake * 1.5;
   }
   camera.position.set(camTarget.x + Math.sin(g.camYaw) * h + sx, y, camTarget.z + Math.cos(g.camYaw) * h + sz);
-  camera.lookAt(camTarget.x, 1, camTarget.z);
+  camera.lookAt(camTarget.x, g.state === 'title' ? (camera.aspect < 1 ? 0 : 4) : 1, camTarget.z);
   sun.position.set(p.x + 18, 34, p.z + 12);
   sun.target.position.set(p.x, 0, p.z);
   raycaster.setFromCamera(g.input.ndc, camera);
@@ -327,15 +369,15 @@ function update(dt) {
       if (p.burnout > 5 && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 2.6) p.tellOnce('handcuffs', 'NO COFFEE FOR YOU');
     } else if (c.cd > 0) {
       c.cd -= dt;
-      if (c.cd <= 0) c.light.material.emissive.setHex(0x00ff66);
+      if (c.cd <= 0) c.light.material.emissive.setHex(INK.good);
     } else if (p.burnout > 5 && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 2.6) {
       const quad = g.perks.has('espresso');
       c.cd = quad ? 12 : 25;
-      c.light.material.emissive.setHex(0x661111);
+      c.light.material.emissive.setHex(0x222222);
       const cut = quad ? 100 : Math.round(45 * (g.run.job.coffee || 1));
       p.heal(cut);
       g.stats.coffee++;
-      if (quad) g.combat.blast(p.pos, 9, 45, 0xc08552);
+      if (quad) g.combat.blast(p.pos, 9, 45, INK.good);
       g.hud.float(p.pos, quad ? 'Burnout cleared' : `-${cut} Burnout`, 'good');
       g.audio.sfx('coffee');
     }
@@ -364,7 +406,7 @@ function update(dt) {
 
 g.step = update; // lets tests advance the game deterministically
 
-let last = performance.now();
+let last = performance.now(), negative = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min((now - last) / 1000, 0.05);
@@ -379,6 +421,12 @@ function frame(now) {
   if (g.state !== 'title') g.hud.update(dt);
   const heat = g.economy.combo;
   g.audio.update(g.state !== 'play' ? 0 : heat >= 15 || (g.economy.frozen && g.enemies.some((e) => e.cfg.boss && e.awake)) ? 3 : heat >= 7 ? 2 : 1, g.fan.isOpen);
-  renderer.render(scene, camera);
+  // Menus are printed on coloured paper, and so is the office behind them.
+  copier.set('paper', g.paper);
+  copier.set('time', g.time);
+  copier.set('burn', g.state === 'title' ? 0 : Math.max(0, (g.player.burnout - 45) / 55));
+  negative += ((g.skills.pauseT > 0 ? 1 : 0) - negative) * Math.min(1, dt * 14); // Strategic Pause is a photographic negative
+  copier.set('negative', negative);
+  copier.render(scene);
 }
 requestAnimationFrame(frame);

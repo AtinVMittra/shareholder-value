@@ -1,14 +1,15 @@
 import * as THREE from 'three';
-import { makeLabel, makePoster, mulberry32, pointBlocked } from '../util.js';
+import { FONT, makeLabel, makePoster, mulberry32, pointBlocked } from '../util.js';
+import { INK } from '../ink.js';
 import { POSTERS, ROOM_NAMES, RANKS } from '../data/quips.js';
 
 // The floor plan: five zones on one continuous floor. `rank` is the rank needed to enter.
 export const ZONES = [
-  { id: 'pit', name: 'Open-Plan Pit', minX: -60, maxX: 0, minZ: -40, maxZ: 40, rank: 0, floor: 0x8fa3a0 },
-  { id: 'meet', name: 'Meeting Room Corridor', minX: 0, maxX: 30, minZ: -40, maxZ: 0, rank: 1, floor: 0xb9a77c },
-  { id: 'break', name: 'Break Room & Kombucha Bar', minX: 0, maxX: 30, minZ: 0, maxZ: 40, rank: 2, floor: 0xd98f6c },
-  { id: 'server', name: 'Server Room', minX: 30, maxX: 60, minZ: 0, maxZ: 40, rank: 3, floor: 0x2a2f3c },
-  { id: 'exec', name: 'Executive Floor', minX: 30, maxX: 60, minZ: -40, maxZ: 0, rank: 5, floor: 0x8e2f35 },
+  { id: 'pit', name: 'Open-Plan Pit', minX: -60, maxX: 0, minZ: -40, maxZ: 40, rank: 0, print: 'pit' },
+  { id: 'meet', name: 'Meeting Room Corridor', minX: 0, maxX: 30, minZ: -40, maxZ: 0, rank: 1, print: 'meet' },
+  { id: 'break', name: 'Break Room & Kombucha Bar', minX: 0, maxX: 30, minZ: 0, maxZ: 40, rank: 2, print: 'break' },
+  { id: 'server', name: 'Server Room', minX: 30, maxX: 60, minZ: 0, maxZ: 40, rank: 3, print: 'server' },
+  { id: 'exec', name: 'Executive Floor', minX: 30, maxX: 60, minZ: -40, maxZ: 0, rank: 5, print: 'exec' },
 ];
 
 // Doorways between zones. Each starts blocked by a badge gate.
@@ -54,6 +55,57 @@ export function navDoor(from, to) {
   return result;
 }
 
+// Every room is printed on the floor, in type far too big to ignore.
+const FLOORS = {
+  pit: { bg: '#fff', fg: '#c9c9c9', words: 'WE ARE A FAMILY.' },
+  meet: { bg: '#fff', fg: '#c9c9c9', words: 'COULD BE AN EMAIL.' },
+  break: { bg: '#fff', check: '#c4c4c4' },
+  server: { bg: '#141414', grid: '#ffffff' },
+  exec: { bg: '#ff1f7d', fg: '#101010', rays: true },
+};
+function floorPrint(id, w, d) {
+  const f = FLOORS[id], k = 28, c = document.createElement('canvas'), x = c.getContext('2d');
+  c.width = w * k;
+  c.height = d * k;
+  x.fillStyle = f.bg;
+  x.fillRect(0, 0, c.width, c.height);
+  if (f.check) {
+    x.fillStyle = f.check;
+    for (let i = 0; i < w / 2.5; i++) for (let j = i % 2; j < d / 2.5; j += 2) x.fillRect(i * 2.5 * k, j * 2.5 * k, 2.5 * k, 2.5 * k);
+  }
+  if (f.grid) {
+    x.fillStyle = f.grid;
+    for (let i = 0; i <= w / 5; i++) x.fillRect(i * 5 * k - 2, 0, 4, c.height);
+    for (let j = 0; j <= d / 5; j++) x.fillRect(0, j * 5 * k - 2, c.width, 4);
+  }
+  if (f.rays) {
+    // Everything on the Executive Floor points at one person.
+    x.fillStyle = f.fg;
+    for (let i = 0; i < 36; i += 2) {
+      x.beginPath();
+      x.moveTo(c.width / 2, c.height / 2);
+      x.arc(c.width / 2, c.height / 2, c.height, (i / 36) * 6.2832, ((i + 0.45) / 36) * 6.2832);
+      x.fill();
+    }
+    x.fillStyle = f.bg;
+    x.beginPath();
+    x.arc(c.width / 2, c.height / 2, 9.6 * k, 0, 7);
+    x.fill();
+  }
+  if (f.words) {
+    // Rows of the same slogan, like a carpet that has been to a workshop.
+    x.fillStyle = f.fg;
+    x.textBaseline = 'middle';
+    x.font = `900 ${7.4 * k}px ${FONT.print}`;
+    const line = `${f.words} `.repeat(4), one = x.measureText(`${f.words} `).width, rows = Math.round(d / 10);
+    for (let r = 0; r < rows; r++) x.fillText(line, -((r * 0.37) % 1) * one, ((r + 0.5) * c.height) / rows);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 export function buildOffice(scene) {
   const colliders = [];
   const rng = mulberry32(2026);
@@ -72,18 +124,19 @@ export function buildOffice(scene) {
   // Floors
   for (const zn of ZONES) {
     const w = zn.maxX - zn.minX, d = zn.maxZ - zn.minZ;
-    box(w, 0.2, d, M(zn.floor), (zn.minX + zn.maxX) / 2, -0.1, (zn.minZ + zn.maxZ) / 2, { receive: true });
+    box(w, 0.2, d, new THREE.MeshLambertMaterial({ map: floorPrint(zn.print, w, d) }), (zn.minX + zn.maxX) / 2, -0.1, (zn.minZ + zn.maxZ) / 2, { receive: true });
   }
 
-  // Walls: a solid base with glass above, so the camera can always see the player.
-  const wallBase = M(0xe7eaee);
-  const glass = new THREE.MeshLambertMaterial({ color: 0x9fd3ff, transparent: true, opacity: 0.18, depthWrite: false });
+  // Walls: a solid base with a rail above, so the camera can always see the player.
+  const wallBase = M(0xffffff), rail = M(INK.black);
   function wall(x1, z1, x2, z2) {
     const t = 0.6;
     const w = Math.abs(x2 - x1) + t, d = Math.abs(z2 - z1) + t;
     const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
     box(w, 0.8, d, wallBase, cx, 0.4, cz, { collide: true });
-    box(w * 0.999, 1.8, d * 0.6, glass, cx, 1.7, cz);
+    box(w * 0.999, 0.12, d * 0.5, rail, cx, 2.6, cz);
+    const n = Math.max(1, Math.round((w + d) / 5));
+    for (let i = 0; i <= n; i++) box(0.1, 1.8, 0.1, rail, x1 + ((x2 - x1) * i) / n, 1.7, z1 + ((z2 - z1) * i) / n);
   }
   wall(-60, -40, 60, -40);
   wall(-60, 40, 60, 40);
@@ -97,13 +150,13 @@ export function buildOffice(scene) {
   wall(0, 0, 60, 0);
 
   // Badge gates
-  const gateMat = new THREE.MeshLambertMaterial({ color: 0xff4d4d, transparent: true, opacity: 0.45, emissive: 0x661111 });
+  const gateMat = new THREE.MeshLambertMaterial({ color: INK.threat, transparent: true, opacity: 0.75 });
   const gates = DOORS.map((d) => {
     const mesh = box(0.5, 2.6, 5, gateMat, d.x, 1.3, d.z);
     const collider = { minX: d.x - 0.4, maxX: d.x + 0.4, minZ: d.z - 2.6, maxZ: d.z + 2.6 };
     colliders.push(collider);
     const zn = ZONES.find((q) => q.id === d.b);
-    const label = makeLabel(`BADGE: ${RANKS[d.rank].title}+`, { scale: 0.9, bg: '#e8483b', color: '#ffffff' });
+    const label = makeLabel(`BADGE: ${RANKS[d.rank].title}+`, { scale: 0.9, bg: '#ff1f7d', color: '#0e0e10' });
     label.position.set(d.x, 3.5, d.z);
     scene.add(label);
     return { rank: d.rank, mesh, collider, label, zoneName: zn.name, open: false };
@@ -112,8 +165,8 @@ export function buildOffice(scene) {
   // --- Open-Plan Pit: rows of desks ---
   const deskM = [], sideM = [], monM = [], seatM = [], backM = [];
   const mtx = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
-  const beanMat = [M(0xff7b54), M(0x6a4c93), M(0x2ec4b6), M(0xffca3a)];
-  const potMat = M(0x8d6e63), leafMat = M(0x3a9d5d);
+  const beanMat = [M(0x8a8a8a), M(0xffffff), M(0x3a3a3a), M(0xbdbdbd)];
+  const potMat = M(0xffffff), leafMat = M(0x6a6a6a);
   function plant(x, z) {
     const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.3, 0.7, 6), potMat);
     pot.position.set(x, 0.35, z);
@@ -153,29 +206,29 @@ export function buildOffice(scene) {
     scene.add(im);
     return im;
   }
-  instanced(new THREE.BoxGeometry(3.2, 0.12, 1.6), M(0xf2e9dc), deskM);
-  instanced(new THREE.BoxGeometry(0.1, 1.0, 1.4), M(0xbfc5cc), sideM, false);
-  instanced(new THREE.BoxGeometry(0.95, 0.6, 0.08), M(0x1c1f26, { emissive: 0x1a3a5c }), monM, false);
-  instanced(new THREE.BoxGeometry(0.75, 0.14, 0.75), M(0x394150), seatM, false);
-  instanced(new THREE.BoxGeometry(0.75, 0.9, 0.12), M(0x394150), backM, false);
+  instanced(new THREE.BoxGeometry(3.2, 0.12, 1.6), M(0xffffff), deskM);
+  instanced(new THREE.BoxGeometry(0.1, 1.0, 1.4), M(0x9a9a9a), sideM, false);
+  instanced(new THREE.BoxGeometry(0.95, 0.6, 0.08), M(INK.black), monM, false);
+  instanced(new THREE.BoxGeometry(0.75, 0.14, 0.75), M(0x4a4a4a), seatM, false);
+  instanced(new THREE.BoxGeometry(0.75, 0.9, 0.12), M(0x4a4a4a), backM, false);
 
   // The ping-pong table nobody uses
-  box(5, 0.15, 2.8, M(0x1f8a4c), -30, 1.0, -30, { collide: true, low: true, cast: true });
+  box(5, 0.15, 2.8, M(0x5a5a5a), -30, 1.0, -30, { collide: true, low: true, cast: true });
   box(0.08, 0.3, 2.8, M(0xffffff), -30, 1.22, -30);
-  box(0.3, 0.95, 0.3, M(0x444444), -32, 0.47, -30);
-  box(0.3, 0.95, 0.3, M(0x444444), -28, 0.47, -30);
+  box(0.3, 0.95, 0.3, M(INK.black), -32, 0.47, -30);
+  box(0.3, 0.95, 0.3, M(INK.black), -28, 0.47, -30);
   const culture = makeLabel('Culture™ (do not use)', { scale: 0.7 });
   culture.position.set(-30, 2.6, -30);
   scene.add(culture);
 
   // Coffee machines: stand next to one to reduce Burnout.
   const coffee = [];
-  const coffeeBody = M(0x23262e);
+  const coffeeBody = M(INK.black);
   function coffeeMachine(x, z) {
     box(1.2, 2.0, 1.0, coffeeBody, x, 1.0, z, { collide: true, cast: true });
-    const light = box(0.5, 0.2, 0.5, new THREE.MeshLambertMaterial({ color: 0x111111, emissive: 0x00ff66 }), x, 2.15, z);
-    const label = makeLabel('COFFEE', { scale: 0.55 });
-    label.position.set(x, 2.9, z);
+    const light = box(1.3, 0.5, 1.1, new THREE.MeshLambertMaterial({ color: 0x111111, emissive: INK.good }), x, 2.25, z);
+    const label = makeLabel('COFFEE', { scale: 0.85, bg: '#00e676' });
+    label.position.set(x, 3.3, z);
     scene.add(label);
     coffee.push({ x, z, cd: 0, light });
   }
@@ -188,8 +241,8 @@ export function buildOffice(scene) {
   coffeeMachine(58.6, -8);
 
   // --- Meeting Room Corridor: four glass rooms ---
-  const roomGlass = new THREE.MeshLambertMaterial({ color: 0x7fd1ff, transparent: true, opacity: 0.28, depthWrite: false });
-  const tableMat = M(0x7a5c43);
+  const roomGlass = new THREE.MeshLambertMaterial({ color: 0x777777, transparent: true, opacity: 0.45 });
+  const tableMat = M(0xffffff);
   [[8, -33], [22, -33], [8, -7], [22, -7]].forEach(([x, z], i) => {
     box(9, 2.6, 9, roomGlass, x, 1.3, z, { collide: true });
     box(5, 0.9, 2.4, tableMat, x, 0.45, z);
@@ -199,8 +252,8 @@ export function buildOffice(scene) {
   });
 
   // --- Break Room: kombucha bar, tables, snack wall, hidden PTO ---
-  box(16, 1.1, 1.2, M(0x6b4f3a), 15, 0.55, 34, { collide: true, low: true, cast: true });
-  const tapMat = M(0xd4af37);
+  box(16, 1.1, 1.2, M(INK.black), 15, 0.55, 34, { collide: true, low: true, cast: true });
+  const tapMat = M(0xffffff);
   for (let i = 0; i < 5; i++) {
     const tap = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.7, 6), tapMat);
     tap.position.set(9 + i * 3, 1.45, 34);
@@ -219,11 +272,11 @@ export function buildOffice(scene) {
     scene.add(t, leg);
     colliders.push({ minX: x - 1.2, maxX: x + 1.2, minZ: z - 1.2, maxZ: z + 1.2, low: true });
   });
-  box(0.8, 2.2, 9, M(0xef476f), 28.9, 1.1, 9, { collide: true, cast: true });
+  box(0.8, 2.2, 9, M(0x5a5a5a), 28.9, 1.1, 9, { collide: true, cast: true });
   const snack = makeLabel('FREE SNACKS (in lieu of raises)', { scale: 0.6 });
   snack.position.set(27.5, 3.0, 9);
   scene.add(snack);
-  const ptoMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), new THREE.MeshLambertMaterial({ color: 0xffd700, emissive: 0x665500, flatShading: true }));
+  const ptoMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), new THREE.MeshLambertMaterial({ color: INK.good, flatShading: true }));
   ptoMesh.position.set(15, 1.2, 37.3);
   scene.add(ptoMesh);
   const pto = { x: 15, z: 37.3, mesh: ptoMesh, taken: false };
@@ -237,16 +290,16 @@ export function buildOffice(scene) {
       colliders.push({ minX: x - 0.7, maxX: x + 0.7, minZ: z - 1.2, maxZ: z + 1.2 });
     }
   }
-  instanced(new THREE.BoxGeometry(1.4, 2.4, 2.4), M(0x14171d), rackM);
-  const leds = instanced(new THREE.BoxGeometry(1.0, 0.12, 0.05), new THREE.MeshLambertMaterial({ color: 0x003311, emissive: 0x00ff88 }), ledM, false);
+  instanced(new THREE.BoxGeometry(1.4, 2.4, 2.4), M(INK.black), rackM);
+  const leds = instanced(new THREE.BoxGeometry(1.0, 0.12, 0.05), new THREE.MeshLambertMaterial({ color: 0x111111, emissive: INK.skill }), ledM, false);
 
   // --- Executive Floor: big desk, columns, rug ---
-  box(2, 1.1, 7, M(0x2b1d14), 56, 0.55, -20, { collide: true, low: true, cast: true });
-  const rug = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 0.05, 24), M(0xc9a227));
+  box(2, 1.1, 7, M(INK.black), 56, 0.55, -20, { collide: true, low: true, cast: true });
+  const rug = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 0.05, 24), M(0xffffff));
   rug.position.set(45, 0.03, -20);
   rug.receiveShadow = true;
   scene.add(rug);
-  const colMat = M(0xf5f0e6);
+  const colMat = M(0xffffff);
   [[36, -34], [36, -6], [54, -34], [54, -6]].forEach(([x, z]) => {
     const c = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 3.2, 8), colMat);
     c.position.set(x, 1.6, z);
@@ -256,7 +309,7 @@ export function buildOffice(scene) {
   });
 
   // Motivational posters along the north and south walls
-  const posterColors = [['#17191e', '#ffc629'], ['#e8483b', '#ffffff'], ['#ffc629', '#17191e'], ['#f7f6f1', '#e8483b']];
+  const posterColors = [['#0e0e10', '#ffffff'], ['#ffffff', '#0e0e10']];
   POSTERS.forEach((lines, i) => {
     const [bg, fg] = posterColors[i % posterColors.length];
     const p = makePoster(lines, 3.2, 2.2, bg, fg);

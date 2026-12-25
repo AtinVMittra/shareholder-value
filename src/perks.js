@@ -1,3 +1,4 @@
+import { INK } from './ink.js';
 import * as THREE from 'three';
 import { PERKS, RARITY, STYLES } from './data/perks.js';
 import { SKILLS } from './skills.js';
@@ -177,7 +178,7 @@ export class Perks {
     const g = this.g;
     if (this.has('webinar')) g.player.heal(3);
     if (this.has('exit')) {
-      g.combat.ring(e.pos, 4.5, 0xff7b3a, 0.35);
+      g.combat.ring(e.pos, 4.5, INK.you, 0.35);
       for (const o of g.enemies) {
         if (o === e || o.ally || o.dead || !o.awake) continue;
         const dx = o.pos.x - e.pos.x, dz = o.pos.z - e.pos.z;
@@ -190,7 +191,7 @@ export class Perks {
     const g = this.g;
     if (this.has('dopamine')) g.player.heal(5);
     if (this.has('bankruptcy') && ++this.closed % 12 === 0) {
-      g.combat.blast(g.player.pos, 11, 60, 0xf28fb0);
+      g.combat.blast(g.player.pos, 11, 60, INK.you);
       g.hud.float(g.player.pos, 'INBOX BANKRUPTCY', 'good');
     }
   }
@@ -206,7 +207,7 @@ export class Perks {
     const g = this.g;
     g.player.burnout = 30;
     g.player.hitCd = 2;
-    g.combat.blast(g.player.pos, 10, 40, 0xffd166);
+    g.combat.blast(g.player.pos, 10, 40, INK.you);
     g.hud.callout('FAILED UPWARD');
     g.audio.sfx('promo');
     return true;
@@ -224,10 +225,10 @@ export class Perks {
   buildCopilot() {
     const m = (c, e = 0) => new THREE.MeshLambertMaterial({ color: c, emissive: e, flatShading: true });
     const d = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), m(0xdfe7ee));
-    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.12), m(0x00e5ff, 0x00b8d4));
+    const body = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), m(0xffffff));
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.12), m(INK.skill));
     eye.position.z = 0.3;
-    const rotor = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.04, 0.12), m(0x4cc9f0));
+    const rotor = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.04, 0.12), m(INK.skill));
     rotor.position.y = 0.5;
     d.add(body, eye, rotor);
     d.position.set(this.g.player.pos.x, 2.9, this.g.player.pos.z);
@@ -261,7 +262,7 @@ export class Perks {
           // Fires from the player's spot, not its own, so it can never shoot from inside a wall.
           const dx = t.pos.x - p.pos.x, dz = t.pos.z - p.pos.z, l = Math.hypot(dx, dz) || 1;
           c.group.rotation.y = Math.atan2(dx, dz);
-          g.combat.shoot({ x: p.pos.x, z: p.pos.z, dir: { x: dx / l, z: dz / l }, speed: 24, dmg: 11, friendly: true, color: 0x00e5ff, size: 0.32, life: 1.2 });
+          g.combat.shoot({ x: p.pos.x, z: p.pos.z, dir: { x: dx / l, z: dz / l }, speed: 24, dmg: 11, friendly: true, color: INK.you, size: 0.32, life: 1.2 });
         }
       }
     }

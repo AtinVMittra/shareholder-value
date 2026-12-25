@@ -18,7 +18,7 @@ export function fmtSV(m) {
   return m >= 1000 ? `$${(m / 1000).toFixed(2)}B` : `$${m.toFixed(1)}M`;
 }
 
-export const FONT = { print: "'Libre Franklin Variable', 'Franklin Gothic Medium', Arial, sans-serif", type: "'Courier Prime', 'Courier New', monospace", hand: "'Reenie Beanie', 'Comic Sans MS', cursive" };
+export const FONT = { print: "'Archivo Variable', 'Arial Narrow', Arial, sans-serif", type: "'Courier Prime', 'Courier New', monospace", hand: "'Reenie Beanie', 'Comic Sans MS', cursive" };
 
 const geoCache = new Map();
 export function boxGeo(w, h, d) {
@@ -28,10 +28,11 @@ export function boxGeo(w, h, d) {
 }
 
 // An office door sign that always faces the camera.
-export function makeLabel(text, { font = 46, color = '#17191e', bg = '#f7f6f1', scale = 1 } = {}) {
+export function makeLabel(text, { font = 64, color = '#0e0e10', bg = '#ffffff', scale = 1 } = {}) {
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d');
-  const f = `800 ${font}px ${FONT.print}`;
+  const f = `900 condensed ${font}px ${FONT.print}`;
+  scale *= 1.25;
   ctx.font = f;
   const w = Math.ceil(ctx.measureText(text).width) + 52;
   const h = font + 30;
@@ -41,7 +42,7 @@ export function makeLabel(text, { font = 46, color = '#17191e', bg = '#f7f6f1', 
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = color;
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 7;
   ctx.strokeRect(6, 6, w - 12, h - 12);
   ctx.fillStyle = color;
   ctx.textBaseline = 'middle';
@@ -49,7 +50,7 @@ export function makeLabel(text, { font = 46, color = '#17191e', bg = '#f7f6f1', 
   ctx.fillText(text, w / 2, h / 2 + 2);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex }));
   s.scale.set((w / h) * scale, scale, 1);
   return s;
 }
@@ -120,7 +121,7 @@ export function pointBlocked(x, z, colliders, margin = 0, ignoreLow = false) {
 
 // Blocky low-poly person. Faces +Z. Limbs hang from pivots so they can swing.
 export function makeHumanoid({
-  shirt = 0x3366cc, pants = 0x333842, skin = 0xf1c27d, hair = 0x2b1d0e, scale = 1, tie = null, prop = null,
+  shirt = 0xffffff, pants = 0x111111, skin = 0xffffff, hair = 0x111111, scale = 1, tie = null, prop = null,
 } = {}) {
   const g = new THREE.Group();
   const mats = [];
@@ -179,20 +180,20 @@ export function makeHat(id) {
     return m;
   };
   if (id === 'beanie') {
-    mk(new THREE.BoxGeometry(0.66, 0.2, 0.66), 0xe8483b, 0, 0.1, 0);
-    mk(new THREE.BoxGeometry(0.42, 0.16, 0.42), 0xffc629, 0, 0.28, 0);
-    mk(new THREE.BoxGeometry(0.06, 0.2, 0.06), 0x17191e, 0, 0.44, 0);
-    g.userData.spin = mk(new THREE.BoxGeometry(0.9, 0.04, 0.16), 0x57a5e0, 0, 0.54, 0);
+    mk(new THREE.BoxGeometry(0.66, 0.2, 0.66), 0xff1f7d, 0, 0.1, 0);
+    mk(new THREE.BoxGeometry(0.42, 0.16, 0.42), 0xeaff00, 0, 0.28, 0);
+    mk(new THREE.BoxGeometry(0.06, 0.2, 0.06), 0x111111, 0, 0.44, 0);
+    g.userData.spin = mk(new THREE.BoxGeometry(0.9, 0.04, 0.16), 0x00c2ff, 0, 0.54, 0);
   } else if (id === 'party') {
-    mk(new THREE.ConeGeometry(0.34, 0.8, 7), 0xf28fb0, 0, 0.4, 0);
-    mk(new THREE.BoxGeometry(0.18, 0.18, 0.18), 0xffc629, 0, 0.84, 0);
+    mk(new THREE.ConeGeometry(0.34, 0.8, 7), 0xff1f7d, 0, 0.4, 0);
+    mk(new THREE.BoxGeometry(0.18, 0.18, 0.18), 0xeaff00, 0, 0.84, 0);
   } else if (id === 'cone') {
-    mk(new THREE.BoxGeometry(0.86, 0.08, 0.86), 0xf26a21, 0, 0.04, 0);
-    mk(new THREE.CylinderGeometry(0.1, 0.34, 0.8, 8), 0xf26a21, 0, 0.46, 0);
+    mk(new THREE.BoxGeometry(0.86, 0.08, 0.86), 0xff7a00, 0, 0.04, 0);
+    mk(new THREE.CylinderGeometry(0.1, 0.34, 0.8, 8), 0xff7a00, 0, 0.46, 0);
     mk(new THREE.CylinderGeometry(0.19, 0.25, 0.18, 8), 0xffffff, 0, 0.5, 0);
   } else if (id === 'crown') {
-    mk(new THREE.BoxGeometry(0.7, 0.2, 0.7), 0xffc629, 0, 0.1, 0);
-    for (const [x, z] of [[-0.28, -0.28], [0.28, -0.28], [-0.28, 0.28], [0.28, 0.28]]) mk(new THREE.BoxGeometry(0.14, 0.24, 0.14), 0xffc629, x, 0.3, z);
+    mk(new THREE.BoxGeometry(0.7, 0.2, 0.7), 0xeaff00, 0, 0.1, 0);
+    for (const [x, z] of [[-0.28, -0.28], [0.28, -0.28], [-0.28, 0.28], [0.28, 0.28]]) mk(new THREE.BoxGeometry(0.14, 0.24, 0.14), 0xeaff00, x, 0.3, z);
   }
   g.position.y = 2.46;
   return g;

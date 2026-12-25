@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { makeHumanoid, animateWalk, resolveCircle, pick, rand } from '../util.js';
 import { zoneAt, navDoor } from '../world/office.js';
 import { Q } from '../data/quips.js';
+import { INK } from '../ink.js';
 
-const ALLY_TINT = 0x1d9a4a;
 
 // One stakeholder. Behaviour differences come from the config object (see types.js and boss.js).
 export class Enemy {
@@ -48,9 +48,9 @@ export class Enemy {
   setAlly(seconds) {
     this.ally = true;
     this.allyT = seconds;
-    for (const m of this.mats) m.emissive.setHex(ALLY_TINT);
+    for (const m of this.mats.slice(0, 2)) m.color.setHex(INK.good); // shirt and trousers
     // A spinning green ring under their feet marks them as yours.
-    this.allyRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.08, 4, 18), new THREE.MeshBasicMaterial({ color: 0x35e07a }));
+    this.allyRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.08, 4, 18), new THREE.MeshBasicMaterial({ color: INK.good }));
     this.allyRing.rotation.x = Math.PI / 2;
     this.allyRing.position.y = 0.15;
     this.group.add(this.allyRing);
@@ -99,6 +99,7 @@ export class Enemy {
     g.economy.kills++;
     if (!this.ally) g.economy.comboUp();
     if (this.cfg.boss) g.hitStop = 0.12;
+    if (!this.ally) g.marks.splat(this.pos, this.cfg.boss ? 6 : 1.5 + Math.random() * 0.5 + Math.min(1, g.economy.combo * 0.05));
     g.combat.papers(this.pos, this.cfg.boss ? 26 : 7);
     g.audio.sfx('kill');
     this.cfg.onDeath?.(this, g);
@@ -113,7 +114,7 @@ export class Enemy {
     this.quipT -= dt;
     if (this.flashT > 0) {
       this.flashT -= dt;
-      if (this.flashT <= 0) for (const m of this.mats) m.emissive.setHex(this.ally ? ALLY_TINT : 0x000000);
+      if (this.flashT <= 0) for (const m of this.mats) m.emissive.setHex(0x000000);
     }
 
     // Choose what to walk toward.

@@ -1,3 +1,4 @@
+import { INK } from './ink.js';
 import * as THREE from 'three';
 import { fmtSV, pick } from './util.js';
 import { zoneAt } from './world/office.js';
@@ -33,13 +34,10 @@ export class Economy {
     this.bestCombo = 0;
     this.marks = []; // Burnout at each promotion, for the Daily Standup result
     this.history = [0];
-    this.log = [0]; // the whole run at a coarser scale, for the Performance Review chart
-    this.logT = 0;
-    this.logStep = 1;
     this.histT = 0;
     this.tickets = [];
     this.ticketGeo = new THREE.BoxGeometry(0.7, 0.9, 0.06);
-    this.ticketMats = [0xffd60a, 0xff8fab, 0x80ed99, 0x4cc9f0].map(
+    this.ticketMats = [INK.good, INK.good, INK.good, INK.good].map(
       (c) => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.35 })
     );
     this.addBacklog(5);
@@ -202,16 +200,6 @@ export class Economy {
       this.histT = 0;
       this.history.push(this.sv);
       if (this.history.length > 90) this.history.shift();
-    }
-    this.logT += dt;
-    if (this.logT >= this.logStep) {
-      this.logT = 0;
-      this.log.push(this.sv);
-      // Long run: keep every other point and sample half as often from here on.
-      if (this.log.length > 240) {
-        this.log = this.log.filter((_, i) => i % 2 === 0);
-        this.logStep *= 2;
-      }
     }
     if (this.tickets.length < Math.min(this.backlog, MAX_TICKET_MESHES)) this.spawnTicket();
     for (let i = this.tickets.length - 1; i >= 0; i--) {
