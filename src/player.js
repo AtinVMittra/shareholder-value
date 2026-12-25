@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeHumanoid, animateWalk, resolveCircle, pointBlocked } from './util.js';
+import { makeHumanoid, makeHat, animateWalk, resolveCircle, pointBlocked } from './util.js';
 import { Q } from './data/quips.js';
 
 // Hard No is for people next to you. Anyone further off is a job for Reply-All.
@@ -30,7 +30,7 @@ export class Player {
     this.stillT = 0;
     this.mailed = false; // has Reply-All been used yet this run?
 
-    const h = makeHumanoid({ shirt: 0x2f6fed, pants: 0x2b2f3a, skin: 0xf1c27d, hair: 0x3b2a1a });
+    const h = makeHumanoid({ pants: 0x2b2f3a, skin: 0xf1c27d, hair: 0x3b2a1a, ...g.run.job.look });
     this.group = h.group;
     this.mats = h.mats;
     this.parts = h.parts;
@@ -38,6 +38,9 @@ export class Player {
     const lan = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.05), new THREE.MeshLambertMaterial({ color: 0xffffff }));
     lan.position.set(0.15, 1.3, 0.28);
     this.group.add(lan);
+    const hat = makeHat(g.career.hat);
+    if (hat) this.group.add(hat);
+    this.spinner = hat?.userData.spin;
     this.shield = new THREE.Mesh(
       new THREE.BoxGeometry(1.9, 2.8, 1.9),
       new THREE.MeshBasicMaterial({ color: 0x4cc9f0, transparent: true, opacity: 0.3, depthWrite: false })
@@ -65,6 +68,8 @@ export class Player {
     this.sinceHit = 0;
     this.g.shake = Math.max(this.g.shake, 0.25);
     this.g.audio.sfx('hurt');
+    this.g.economy.comboHit();
+    this.g.hud.jolt();
     if (effect === 'slow' && !this.g.perks.has('walking')) {
       this.slowT = 3;
       this.tellOnce('slow', Q.slow);
@@ -174,8 +179,9 @@ export class Player {
       resolveCircle(this.pos, this.radius, this.g.world.colliders);
     }
     const big = perks.has('hardstop');
-    const hits = this.g.combat.melee(this.pos, this.facing, big ? 5.1 : 3.4, 0.3, perks.attackDmg(big ? 41 : 30), 12);
+    const hits = this.g.combat.melee(this.pos, this.facing, big ? 5.1 : 3.4, 0.3, perks.attackDmg((big ? 41 : 30) * (this.g.run.job.punch || 1)), 12);
     if (hits && perks.has('boundaries')) this.heal(2 * hits);
+    this.g.stats.punches++;
     this.parts.armR.rotation.x = -2.2;
   }
 
@@ -187,7 +193,7 @@ export class Player {
     this.mailed = true;
     const t = this.pickTarget(MAIL_RANGE);
     if (t) this.faceTo(t.pos);
-    const dmg = perks.attackDmg(14);
+    const dmg = perks.attackDmg(14 * (this.g.run.job.mail || 1));
     for (const a of perks.has('cc') ? [0, -0.24, 0.24] : [0]) {
       const c = Math.cos(a), s = Math.sin(a), f = this.facing;
       this.g.combat.shoot({
@@ -217,7 +223,7 @@ export class Player {
     this.dashT -= dt;
     this.hitCd -= dt;
     this.sinceHit += dt;
-    if (this.sinceHit > 5 && !g.perks.has('hustle')) this.burnout = Math.max(0, this.burnout - 4 * dt);
+    if (this.sinceHit > 5 && !g.perks.has('hustle')) this.burnout = Math.max(0, this.burnout - (g.perks.has('pto') ? 12 : 4) * dt);
 
     const m = this.moveDir();
     this.stillT = m.lengthSq() > 0 || this.dashT > 0 ? 0 : this.stillT + dt;
@@ -255,6 +261,7 @@ export class Player {
     this.group.rotation.y = Math.atan2(this.facing.x, this.facing.z);
     this.animT += dt;
     if (this.meleeCd < 0.2) animateWalk(this.parts, this.animT, moving);
+    if (this.spinner) this.spinner.rotation.y += dt * (moving ? 22 : 5);
     this.shield.visible = this.shieldT > 0;
     const op = this.invisT > 0 ? 0.3 : 1;
     if (this.op !== op) {

@@ -37,6 +37,7 @@ export const BOSSES = {
       g.shake = 0.5;
     },
     onDeath(e, g) {
+      g.stats.reorg = true;
       g.hud.toast('The Reorg Consultant has been restructured. Synergies realized.');
       g.perks.offer({ kicker: 'CONSULTANT RESTRUCTURED', title: 'Their Benefits Are Yours', sub: 'Billed at $900 an hour. Yours for free.' });
     },
@@ -75,13 +76,14 @@ export const BOSSES = {
       }
     },
     onDeath(e, g) {
+      g.stats.legacy = true;
       g.hud.toast('Legacy System decommissioned. Three teams just lost their only dependency.');
       g.perks.offer({ kicker: 'LEGACY SYSTEM DECOMMISSIONED', title: 'Salvaged Parts', sub: 'Something in there was load-bearing.' });
     },
   },
 
   cvo: {
-    name: 'The Chief Vision Officer', boss: true, hp: 1500, speed: 4.5, contact: 14, value: 0, radius: 1.1, height: 5, aggro: 34, quips: Q.cvo,
+    name: 'The Chief Vision Officer', boss: true, hp: 1150, speed: 4.5, contact: 14, value: 0, radius: 1.1, height: 5, aggro: 34, quips: Q.cvo,
     look: () => ({ shirt: 0x14213d, pants: 0x14213d, skin: 0xffdbac, hair: 0xf5f5f5, tie: 0xffd700, scale: 1.85 }),
     tick(e, g, dt, dist) {
       const f = e.hp / e.maxHp;
@@ -137,6 +139,6 @@ export const BOSSES = {
         }
       }
     },
-    onDeath(e, g) { g.end('win'); },
+    onDeath(e, g) { g.economy.bossDown(); },
   },
 };

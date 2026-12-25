@@ -24,6 +24,8 @@ export class Perks {
     this.parachuteUsed = false;
     this.copilot = null;
     this.copilotCd = 0;
+    this.picking = false; // the APPROVED stamp is landing
+    this.closed = 0;
   }
 
   has(id) {
@@ -39,7 +41,10 @@ export class Perks {
 
   deal() {
     const skills = this.g.skills.unlocked.size > 0;
-    const pool = PERKS.filter((p) => !this.ids.has(p.id) && !(p.not || []).some((id) => this.ids.has(id)) && (!p.needsSkill || skills));
+    const { run, career } = this.g;
+    // Shared runs only deal perks everyone has, so nobody starts a standup or a challenge ahead.
+    const have = (p) => !p.goal || (!run.shared && career.met(p.goal));
+    const pool = PERKS.filter((p) => have(p) && !this.ids.has(p.id) && !(p.not || []).some((id) => this.ids.has(id)) && (!p.needsSkill || skills));
     const last = new Set(this.hand.map((p) => p.id)); // a reroll should show something new
     const hand = [];
     while (hand.length < HAND) {
@@ -47,7 +52,7 @@ export class Perks {
       let from = pool.filter((p) => ok(p) && !last.has(p.id));
       if (!from.length) from = pool.filter(ok);
       if (!from.length) break;
-      let r = Math.random() * from.reduce((s, p) => s + RARITY[p.rarity].weight, 0);
+      let r = run.rand('perks') * from.reduce((s, p) => s + RARITY[p.rarity].weight, 0);
       hand.push(from.find((p) => (r -= RARITY[p.rarity].weight) <= 0) || from[from.length - 1]);
     }
     this.hand = hand;
@@ -70,7 +75,7 @@ export class Perks {
   }
 
   reroll() {
-    if (this.mode !== 'perk' || !this.ready() || this.rerolls <= 0) return;
+    if (this.mode !== 'perk' || this.picking || !this.ready() || this.rerolls <= 0) return;
     this.rerolls--;
     this.deal();
     this.openedAt = performance.now();
@@ -82,10 +87,10 @@ export class Perks {
     if (this.mode === 'skill') return this.chooseSkill(i);
     if (this.mode !== 'perk') return;
     const p = this.hand[i];
-    if (!p || !this.ready()) return;
-    this.g.audio.sfx('unlock');
+    if (!p || this.picking || !this.ready()) return;
+    this.g.audio.sfx('stamp');
     this.grant(p);
-    this.next();
+    this.stampThen(i, () => this.next());
   }
 
   // After the perk: a promotion also comes with a skill.
@@ -102,7 +107,21 @@ export class Perks {
   }
 
   chooseSkill(i) {
-    if (this.mode === 'skill' && this.left[i] && this.ready()) this.learn(this.left[i]);
+    if (this.mode !== 'skill' || this.picking || !this.left[i] || !this.ready()) return;
+    const s = this.left[i];
+    this.g.audio.sfx('stamp');
+    this.stampThen(i, () => this.learn(s));
+  }
+
+  // Let the APPROVED stamp land before the next screen.
+  stampThen(i, next) {
+    if (this.g.instant) return next(); // tests skip the show
+    this.picking = true;
+    this.g.hud.stampPick(i);
+    setTimeout(() => {
+      this.picking = false;
+      if (this.g.perks === this && this.g.state === 'draft') next();
+    }, 520);
   }
 
   learn(s) {
@@ -129,7 +148,7 @@ export class Perks {
     this.ids.add(p.id);
     this.owned.push(p);
     g.hud.showPerks(this.owned);
-    g.hud.toast(`${p.icon} ${p.name}: ${p.quip}`);
+    g.hud.toast(`${p.name}: ${p.quip}`);
     if (p.id === 'copilot') this.buildCopilot();
     else if (p.id === 'intern') this.hireIntern();
     else if (p.id === 'handcuffs') for (const c of g.world.coffee) c.light.material.emissive.setHex(0x222222);
@@ -142,7 +161,7 @@ export class Perks {
 
   // Call once per attack: it also counts toward Per My Last Email.
   attackDmg(base) {
-    let d = base;
+    let d = base * (this.has('pto') ? 0.8 : 1);
     if (this.has('hustle')) d *= 1 + this.g.player.burnout / 100;
     if (this.has('perlast') && ++this.attacks % 4 === 0) {
       d *= 3;
@@ -156,7 +175,8 @@ export class Perks {
   }
 
   hurtMult() {
-    return (1 + this.owned.length * 0.06) * (this.has('headphones') ? 0.7 : 1) * (this.has('alwayson') ? 1.35 : 1);
+    const { run, economy } = this.g;
+    return (1 + this.owned.length * 0.06) * (1 + economy.quarter * 0.2) * (run.job.hurt || 1) * (this.has('headphones') ? 0.7 : 1) * (this.has('alwayson') ? 1.35 : 1);
   }
 
   cooldown(cd) {
@@ -166,21 +186,23 @@ export class Perks {
   svMult() {
     let m = this.has('options') ? 1.35 : 1;
     if (this.has('backlog')) m *= 1 + Math.min(1, this.g.economy.backlog * 0.02);
-    return m;
+    return m * this.g.economy.payMult();
   }
 
   killMult() {
-    return this.svMult() * (this.has('openoffice') ? 1.6 : 1) * (this.has('handcuffs') ? 2 : 1);
+    const { run } = this.g;
+    return this.svMult() * (run.job.value || 1) * (run.policy?.value || 1) * (this.has('openoffice') ? 1.6 : 1) * (this.has('handcuffs') ? 2 : 1);
   }
 
   ticketMult() {
-    return this.svMult() * (this.has('scope') ? 3 : 1);
+    return this.svMult() * (this.g.run.policy?.ticket || 1) * (this.has('scope') ? 3 : 1);
   }
 
   // Stakeholders and bosses toughen up as your build grows, so perks do not make the quarter a walkover.
   // Tuned with bot playthroughs to win about as often as the game did before perks.
-  enemyHp() {
-    return 1 + this.owned.length * 0.2;
+  enemyHp(boss) {
+    const { run, economy } = this.g;
+    return (1 + this.owned.length * 0.13) * (1 + economy.quarter * 0.45) * (run.job.hp || 1) * (boss ? 1 : run.policy?.hp || 1);
   }
 
   // --- Events ---
@@ -195,6 +217,19 @@ export class Perks {
         if (Math.hypot(dx, dz) < 4.5 + o.radius) o.damage(24, { x: dx, z: dz, norm: true }, 8);
       }
     }
+  }
+
+  onTicket() {
+    const g = this.g;
+    if (this.has('dopamine')) g.player.heal(5);
+    if (this.has('bankruptcy') && ++this.closed % 12 === 0) {
+      g.combat.blast(g.player.pos, 11, 60, 0xf28fb0);
+      g.hud.float(g.player.pos, 'INBOX BANKRUPTCY', 'good');
+    }
+  }
+
+  onPromotion() {
+    if (this.has('signing')) this.g.player.heal(100);
   }
 
   // Returns true if the parachute opened and the run goes on.

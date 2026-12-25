@@ -43,6 +43,8 @@ export const Q = {
     'Let us take it offline. Into another meeting.',
     'You are on mute.',
   ],
+  auditor: ['Badge, please.', 'You badged in at 9:01.', 'Coffee-badging is a crime.', 'I will wait while you find it.', 'Your presence is being measured.'],
+  calibrator: ['We can only have one Exceeds.', 'Let us level-set on levels.', 'You are a strong Meets.', 'It is a curve. You are under it.'],
   aibot: ['Scheduling a meeting about that.', 'I have automated your lunch break.', 'Summarizing your summary.'],
   reorg: [
     'Change is our only constant.',
@@ -105,15 +107,15 @@ export const ROOM_NAMES = ['Synergy', 'Alignment', 'Circle Back', 'Deep Dive'];
 
 export const ENDINGS = {
   burnout: {
-    title: 'YOU BURNED OUT',
+    title: 'You burned out',
     sub: 'HR has sent you a link to a wellness webinar. Attendance is mandatory.',
   },
   missed: {
-    title: 'GUIDANCE MISSED',
-    sub: 'The quarter ended below $1B. You have been impacted by a strategic workforce realignment.',
+    title: 'Guidance missed',
+    sub: 'The quarter ended below target. You have been impacted by a strategic workforce realignment.',
   },
   win: {
-    title: 'SHAREHOLDER VALUE DELIVERED',
+    title: 'Shareholder Value delivered',
     sub: 'The Chief Vision Officer has left to "spend more time with his podcast". Your reward: a pizza party and his job.',
   },
 };

@@ -4,11 +4,11 @@ import { POSTERS, ROOM_NAMES, RANKS } from '../data/quips.js';
 
 // The floor plan: five zones on one continuous floor. `rank` is the rank needed to enter.
 export const ZONES = [
-  { id: 'pit', name: 'Open-Plan Pit', minX: -60, maxX: 0, minZ: -40, maxZ: 40, rank: 0, floor: 0x9aa7b8 },
-  { id: 'meet', name: 'Meeting Room Corridor', minX: 0, maxX: 30, minZ: -40, maxZ: 0, rank: 1, floor: 0x8fb3a3 },
-  { id: 'break', name: 'Break Room & Kombucha Bar', minX: 0, maxX: 30, minZ: 0, maxZ: 40, rank: 2, floor: 0xd9c19a },
+  { id: 'pit', name: 'Open-Plan Pit', minX: -60, maxX: 0, minZ: -40, maxZ: 40, rank: 0, floor: 0x8fa3a0 },
+  { id: 'meet', name: 'Meeting Room Corridor', minX: 0, maxX: 30, minZ: -40, maxZ: 0, rank: 1, floor: 0xb9a77c },
+  { id: 'break', name: 'Break Room & Kombucha Bar', minX: 0, maxX: 30, minZ: 0, maxZ: 40, rank: 2, floor: 0xd98f6c },
   { id: 'server', name: 'Server Room', minX: 30, maxX: 60, minZ: 0, maxZ: 40, rank: 3, floor: 0x2a2f3c },
-  { id: 'exec', name: 'Executive Floor', minX: 30, maxX: 60, minZ: -40, maxZ: 0, rank: 5, floor: 0x54437a },
+  { id: 'exec', name: 'Executive Floor', minX: 30, maxX: 60, minZ: -40, maxZ: 0, rank: 5, floor: 0x8e2f35 },
 ];
 
 // Doorways between zones. Each starts blocked by a badge gate.
@@ -103,7 +103,7 @@ export function buildOffice(scene) {
     const collider = { minX: d.x - 0.4, maxX: d.x + 0.4, minZ: d.z - 2.6, maxZ: d.z + 2.6 };
     colliders.push(collider);
     const zn = ZONES.find((q) => q.id === d.b);
-    const label = makeLabel(`BADGE: ${RANKS[d.rank].title}+`, { scale: 0.9, bg: 'rgba(150,20,20,0.85)' });
+    const label = makeLabel(`BADGE: ${RANKS[d.rank].title}+`, { scale: 0.9, bg: '#e8483b', color: '#ffffff' });
     label.position.set(d.x, 3.5, d.z);
     scene.add(label);
     return { rank: d.rank, mesh, collider, label, zoneName: zn.name, open: false };
@@ -174,7 +174,7 @@ export function buildOffice(scene) {
   function coffeeMachine(x, z) {
     box(1.2, 2.0, 1.0, coffeeBody, x, 1.0, z, { collide: true, cast: true });
     const light = box(0.5, 0.2, 0.5, new THREE.MeshLambertMaterial({ color: 0x111111, emissive: 0x00ff66 }), x, 2.15, z);
-    const label = makeLabel('COFFEE', { scale: 0.55, bg: 'rgba(60,35,10,0.9)' });
+    const label = makeLabel('COFFEE', { scale: 0.55 });
     label.position.set(x, 2.9, z);
     scene.add(label);
     coffee.push({ x, z, cd: 0, light });
@@ -193,7 +193,7 @@ export function buildOffice(scene) {
   [[8, -33], [22, -33], [8, -7], [22, -7]].forEach(([x, z], i) => {
     box(9, 2.6, 9, roomGlass, x, 1.3, z, { collide: true });
     box(5, 0.9, 2.4, tableMat, x, 0.45, z);
-    const l = makeLabel(ROOM_NAMES[i], { scale: 0.8, bg: 'rgba(20,70,110,0.9)' });
+    const l = makeLabel(ROOM_NAMES[i], { scale: 0.8 });
     l.position.set(x, 3.3, z);
     scene.add(l);
   });
@@ -206,7 +206,7 @@ export function buildOffice(scene) {
     tap.position.set(9 + i * 3, 1.45, 34);
     scene.add(tap);
   }
-  const bar = makeLabel('KOMBUCHA BAR', { scale: 0.8, bg: 'rgba(90,50,20,0.9)' });
+  const bar = makeLabel('KOMBUCHA BAR', { scale: 0.8 });
   bar.position.set(15, 3.0, 34);
   scene.add(bar);
   const roundTop = M(0xffffff);
@@ -256,7 +256,7 @@ export function buildOffice(scene) {
   });
 
   // Motivational posters along the north and south walls
-  const posterColors = [['#1d3557', '#f1faee'], ['#e63946', '#ffffff'], ['#ffb703', '#1b1b1b'], ['#2a9d8f', '#ffffff']];
+  const posterColors = [['#17191e', '#ffc629'], ['#e8483b', '#ffffff'], ['#ffc629', '#17191e'], ['#f7f6f1', '#e8483b']];
   POSTERS.forEach((lines, i) => {
     const [bg, fg] = posterColors[i % posterColors.length];
     const p = makePoster(lines, 3.2, 2.2, bg, fg);
@@ -266,10 +266,10 @@ export function buildOffice(scene) {
     scene.add(p);
   });
 
-  function randomFreePoint(zn, margin = 1.4) {
+  function randomFreePoint(zn, margin = 1.4, random = Math.random) {
     for (let i = 0; i < 40; i++) {
-      const x = zn.minX + 2 + Math.random() * (zn.maxX - zn.minX - 4);
-      const z = zn.minZ + 2 + Math.random() * (zn.maxZ - zn.minZ - 4);
+      const x = zn.minX + 2 + random() * (zn.maxX - zn.minX - 4);
+      const z = zn.minZ + 2 + random() * (zn.maxZ - zn.minZ - 4);
       if (!pointBlocked(x, z, colliders, margin)) return { x, z };
     }
     return { x: (zn.minX + zn.maxX) / 2, z: (zn.minZ + zn.maxZ) / 2 };

@@ -12,13 +12,15 @@ export class Enemy {
     this.cfg = cfg;
     this.pos = new THREE.Vector3(x, 0, z);
     this.dir = new THREE.Vector3(0, 0, 1);
-    this.hp = this.maxHp = cfg.hp * g.perks.enemyHp();
+    this.hp = this.maxHp = cfg.hp * g.perks.enemyHp(cfg.boss);
     this.radius = cfg.radius || 0.6;
     this.speed = cfg.speed;
     const built = cfg.build ? cfg.build() : makeHumanoid(cfg.look ? cfg.look() : {});
     this.group = built.group;
     this.mats = built.mats;
     this.parts = built.parts;
+    this.baseScale = this.group.scale.x;
+    this.squash = 0;
     this.group.position.copy(this.pos);
     g.scene.add(this.group);
     this.kb = new THREE.Vector3();
@@ -66,7 +68,9 @@ export class Enemy {
 
   damage(d, dir, kb) {
     if (this.dead) return;
+    if (this.hp === this.maxHp && !this.ally && this.g.perks.has('firsttouch')) d *= 2;
     this.hp -= d;
+    this.squash = 1;
     this.flashT = 0.12;
     for (const m of this.mats) m.emissive.setScalar(0.8);
     if (dir && kb && !this.cfg.fixed) {
@@ -93,7 +97,9 @@ export class Enemy {
     const v = this.cfg.value * (this.cfg.boss ? 1 : g.economy.mult() * g.perks.killMult()) * (this.ally ? 0.5 : 1);
     if (v > 0) g.economy.addSV(v, this.pos);
     g.economy.kills++;
-    g.combat.ring(this.pos, 2.6, 0xffd166, 0.35);
+    if (!this.ally) g.economy.comboUp();
+    if (this.cfg.boss) g.hitStop = 0.12;
+    g.combat.papers(this.pos, this.cfg.boss ? 26 : 7);
     g.audio.sfx('kill');
     this.cfg.onDeath?.(this, g);
     g.perks.onKill(this);
@@ -205,6 +211,8 @@ export class Enemy {
         else {
           p.hurt(cfg.contact, null, cfg.name);
           cfg.onContact?.(this, g);
+          if (g.perks.has('standing')) this.damage(25, { x: -this.dir.x, z: -this.dir.z }, 10);
+          if (this.dead) return;
         }
       }
     }
@@ -221,5 +229,11 @@ export class Enemy {
     if (!cfg.fixed) this.group.rotation.y = Math.atan2(this.dir.x, this.dir.z);
     this.animT += dt;
     if (this.parts) animateWalk(this.parts, this.animT, moving);
+    // Flatten for a moment when hit.
+    if (this.squash > 0) {
+      this.squash = Math.max(0, this.squash - dt * 6);
+      const s = this.baseScale;
+      this.group.scale.set(s * (1 + this.squash * 0.25), s * (1 - this.squash * 0.3), s * (1 + this.squash * 0.25));
+    }
   }
 }

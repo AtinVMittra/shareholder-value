@@ -1,76 +1,65 @@
 import * as THREE from 'three';
 import { fmtSV } from './util.js';
 import { zoneAt } from './world/office.js';
-import { RANKS, ENDINGS } from './data/quips.js';
+import { RANKS } from './data/quips.js';
 import { SKILLS, ATTACKS } from './skills.js';
-import { submitScore, cleanName, savedName, MAX_NAME } from './leaderboard.js';
-import { RARITY } from './data/perks.js';
-import { ReviewCard, reviewText } from './review.js';
+import { Screens, esc } from './screens.js';
+import { icon } from './icons.js';
 
 const v = new THREE.Vector3();
-const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const fmtNum = (n) => Number(n).toLocaleString('en-US');
 
-// Everything drawn on top of the 3D view: stats, toasts, speech bubbles and menu screens.
-export class Hud {
+// Everything drawn over the 3D view during a run. The full-screen menus are in screens.js.
+export class Hud extends Screens {
   constructor(g) {
-    this.g = g;
-    this.on = {
-      begin: () => this.showHow(0, 'start'), // the tutorial runs on every Clock In and cannot be skipped
-      howopen: () => this.showHow(0, this.g.state === 'paused' ? 'pause' : 'title'),
-      how: (arg) => this.howAction(arg),
-      share: () => this.shareMsg(this.review.share(this.g.touch)),
-      copytext: () => this.shareMsg(this.review.copyText()),
-      saveimg: () => this.shareMsg(this.review.save()),
-    };
+    super(g);
     this.bubbles = [];
     this.floats = [];
-    this.chartT = 0;
     const ui = document.getElementById('ui');
     ui.innerHTML = `
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="ink" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.500" result="d"/>
+        <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="1" seed="9"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -9 6.600"/><feComposite in="d" operator="in"/></filter></svg>
       <div id="hud" class="hidden">
-        <div class="panel tl">
-          <div class="rank" id="h-rank"></div>
-          <div class="sv" id="h-sv"></div>
-          <canvas id="h-chart" width="220" height="56"></canvas>
-          <div class="bar thin"><div id="h-promo"></div></div>
+        <div class="panel tl"><div class="lanyard"></div>
+          <div class="who"><span class="photo">${icon('you')}</span><div><div class="rank" id="h-rank"></div><div class="sv" id="h-sv"></div></div></div>
+          <div class="bar"><div id="h-promo"></div></div>
           <div class="small" id="h-next"></div>
           <div id="h-perks"></div>
         </div>
         <div class="panel tc">
+          <div class="q" id="h-q"></div>
           <div class="timer" id="h-timer"></div>
           <div class="small" id="h-obj"></div>
           <div id="h-boss" class="hidden"><div class="small" id="h-bossname"></div><div class="bar boss"><div id="h-bosshp"></div></div></div>
         </div>
-        <div class="panel tr">
-          <div class="small">BACKLOG</div>
-          <div class="backlog" id="h-backlog"></div>
-          <div class="small" id="h-zone"></div>
+        <div class="panel tr"><div class="stack" id="h-stack"></div>
+          <div class="tray"><div class="small">Backlog</div><div class="backlog" id="h-backlog"></div><div class="small" id="h-pays"></div></div>
         </div>
+        <div id="combo"><b></b><span></span><div class="bar"><div></div></div></div>
+        <div id="callout"></div>
         <div class="bottom">
-          <div class="burn"><span>BURNOUT</span><div class="bar"><div id="h-burn"></div></div></div>
-          <div class="row">
-            <div class="slots" id="h-slots"></div>
-          </div>
+          <div class="burn"><span>Burnout</span><div class="candle"><div class="wax" id="h-burn"><i></i><i></i></div></div></div>
+          <div class="slots" id="h-slots"></div>
         </div>
         <div id="pausefx"><span id="pausefx-t"></span></div>
         <div id="hint" role="status"></div>
         <div id="toasts"></div>
-        <div id="card"><div class="kicker"></div><div class="title"></div><div class="sub"></div><div class="gain"></div></div>
+        <div id="card"><div class="kicker"></div><div class="title"></div><div class="sub"></div><div class="rsvp">Accepted on your behalf</div></div>
         <div id="layer"></div>
+        <div id="jolt"></div>
       </div>
       <div id="screen"></div>
       <div id="unlockfx"></div>`;
-    this.el = (id) => document.getElementById(id);
+    const cache = {};
+    this.el = (id) => (cache[id]?.isConnected ? cache[id] : (cache[id] = document.getElementById(id)));
     this.hud = this.el('hud');
     this.screen = this.el('screen');
     this.layer = this.el('layer');
-    this.screen.addEventListener('pointerdown', (e) => (this.pressed = e.target.closest('[data-act]')), true);
     this.card = this.el('card');
-    this.chart = this.el('h-chart').getContext('2d');
+    this.screen.addEventListener('pointerdown', (e) => (this.pressed = e.target.closest('[data-act]')), true);
 
     this.el('h-slots').innerHTML = ATTACKS
-      .map((s) => `<div class="slot${s.basic ? ' basic' : ''}" data-id="${s.id}" title="${s.name}"><div class="cd"></div><i>${s.icon}</i><b>${s.key}</b><span>${s.name}</span></div>`)
+      .map((s) => `<div class="slot${s.basic ? ' basic' : ''}" data-id="${s.id}" title="${s.name}"><div class="cd"></div>${icon(s.icon)}<b>${s.key}</b><span class="nm">${s.name}</span></div>`)
       .join('');
     this.slotEls = [...this.el('h-slots').children];
     // Attacks on the bar work like the mouse buttons: press and hold.
@@ -88,41 +77,80 @@ export class Hud {
     this.el('h-slots').addEventListener('click', (e) => {
       const slot = e.target.closest('.slot');
       if (!slot || slot.classList.contains('basic') || this.g.state !== 'play') return;
-      if (slot.classList.contains('locked')) {
-        this.toast('Locked. Your next promotion comes with a skill.');
-        return;
-      }
-      this.g.skills.castId(slot.dataset.id);
+      if (slot.classList.contains('locked')) this.toast('Locked. Your next promotion comes with a skill.');
+      else this.g.skills.castId(slot.dataset.id);
     });
   }
 
+  // Clear away everything that belonged to the last run.
+  resetRun() {
+    for (const q of [...this.bubbles, ...this.floats]) q.el.remove();
+    this.bubbles = [];
+    this.floats = [];
+    this.fresh = this.hint = this.hintOn = null;
+    this.hintHold = this.nudgeT = 0;
+    this.endKind = null;
+    this.offered = 0;
+    this.passed = false;
+    clearTimeout(this.fxTimer);
+    this.el('unlockfx').classList.remove('show');
+    this.el('toasts').innerHTML = '';
+    this.el('hint').classList.remove('on');
+    for (const id of ['card', 'callout']) this.el(id).classList.remove('show');
+    for (const el of this.hud.querySelectorAll('.nudge')) el.classList.remove('nudge');
+    this.showPerks([]);
+  }
+
+  // --- Things that pop up ---
   toast(msg) {
     const box = this.el('toasts');
     const d = document.createElement('div');
     d.className = 'toast';
     d.textContent = msg;
     box.appendChild(d);
-    while (box.children.length > 4) box.firstChild.remove();
+    while (box.children.length > 3) box.firstChild.remove();
     setTimeout(() => d.remove(), 4200);
   }
 
-  titleCard(kicker, title, sub, gain) {
+  replay(el, cls = 'show') {
+    el.classList.remove(cls);
+    void el.offsetWidth; // restart the animation
+    el.classList.add(cls);
+  }
+
+  // A meeting invitation. Used by bosses.
+  titleCard(kicker, title, sub) {
     this.card.querySelector('.kicker').textContent = kicker;
     this.card.querySelector('.title').textContent = title;
     this.card.querySelector('.sub').textContent = sub || '';
-    const gainEl = this.card.querySelector('.gain');
-    gainEl.textContent = gain || '';
-    gainEl.style.display = gain ? '' : 'none';
-    this.card.classList.remove('show');
-    void this.card.offsetWidth; // restart the animation
-    this.card.classList.add('show');
+    this.replay(this.card);
+  }
+
+  // A big rubber stamp over the action.
+  callout(text) {
+    const el = this.el('callout');
+    el.textContent = text;
+    el.style.setProperty('--r', `${(Math.random() * 10 - 7).toFixed(1)}deg`);
+    this.replay(el);
+  }
+
+  clockNote(text) {
+    const d = document.createElement('div');
+    d.className = 'clocknote';
+    d.textContent = text;
+    this.el('h-timer').parentNode.appendChild(d);
+    setTimeout(() => d.remove(), 1800);
+  }
+
+  jolt() {
+    this.replay(this.el('jolt'));
   }
 
   // Speech bubble that follows a character.
   bubble(obj, text, dur = 2.6, height = 2.9) {
     let b = this.bubbles.find((q) => q.obj === obj);
     if (!b) {
-      if (this.bubbles.length >= 7) return;
+      if (this.bubbles.length >= 5) return;
       const el = document.createElement('div');
       el.className = 'bubble';
       this.layer.appendChild(el);
@@ -154,20 +182,48 @@ export class Hud {
     el.style.transform = `translate(-50%,-100%) translate(${((v.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((-v.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px)`;
   }
 
+  showPerks(owned) {
+    this.el('h-perks').innerHTML = owned
+      .map((p) => `<i class="${p.rarity}${p.id === 'parachute' && this.g.perks.parachuteUsed ? ' used' : ''}" title="${esc(p.name)}: ${esc(p.desc)}">${icon(p.icon)}</i>`)
+      .join('');
+  }
+
+  // --- Every frame ---
   update(dt) {
     const g = this.g, eco = g.economy, p = g.player;
-    const rank = RANKS[eco.rank], next = RANKS[eco.rank + 1];
-    this.el('h-rank').textContent = rank.title;
+    const next = eco.next();
+    this.el('h-rank').textContent = RANKS[eco.rank].title;
     this.el('h-sv').textContent = fmtSV(eco.sv);
-    this.el('h-promo').style.width = next ? `${Math.min(100, ((eco.sv - rank.at) / (next.at - rank.at)) * 100)}%` : '100%';
-    this.el('h-next').textContent = next ? `Next promotion at ${fmtSV(next.at)}` : 'Top of the ladder';
+    this.el('h-promo').style.width = next ? `${Math.max(0, Math.min(100, ((eco.sv - next.from) / (next.at - next.from)) * 100))}%` : '100%';
+    this.el('h-next').textContent = next ? `${RANKS[eco.rank + 1] ? 'Next promotion' : 'Target'}: ${fmtSV(next.at)}` : 'Target met';
     const t = Math.ceil(eco.timeLeft);
-    this.el('h-timer').textContent = next ? `Q4 ENDS IN ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : 'EARNINGS CALL: LIVE';
-    this.el('h-timer').classList.toggle('warn', !!next && t < 120);
-    this.el('h-obj').textContent = next ? 'Drive Shareholder Value to $1B before the quarter ends' : 'Defeat the Chief Vision Officer on the Executive Floor';
+    this.el('h-q').textContent = eco.frozen ? 'Earnings call' : `${eco.quarterName()} ends in`;
+    this.el('h-timer').textContent = eco.frozen ? 'LIVE' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+    this.el('h-timer').classList.toggle('warn', !eco.frozen && t <= 45);
+    const rival = g.run.rival;
+    this.el('h-obj').textContent = eco.frozen ? 'Defeat the Chief Vision Officer on the Executive Floor'
+      : rival ? `${rival.name}: ${rival.score.toLocaleString('en-US')}` : g.run.policy ? g.run.policy.name : `Reach ${fmtSV(eco.target)}`;
+    if (rival && !this.passed && eco.sv > rival.score && !eco.quarter) {
+      this.passed = true;
+      this.callout(`AHEAD OF ${rival.name.toUpperCase()}`);
+    }
     this.el('h-backlog').textContent = eco.backlog;
-    this.el('h-zone').textContent = zoneAt(p.pos.x, p.pos.z).name;
-    this.el('h-burn').style.width = `${p.burnout}%`;
+    this.el('h-pays').textContent = `Pays +${Math.round((eco.backlogMult() - 1) * 100)}%`;
+    this.el('h-stack').style.height = `${Math.min(26, eco.backlog * 0.45)}px`;
+    this.el('h-burn').style.width = `${100 - p.burnout}%`;
+    this.el('h-burn').classList.toggle('hot', p.burnout > 65);
+
+    // Synergy
+    const combo = this.el('combo');
+    combo.classList.toggle('on', eco.combo >= 2);
+    if (eco.combo >= 2) {
+      combo.children[0].textContent = `×${eco.comboMult().toFixed(1)}`;
+      combo.children[1].textContent = 'Synergy';
+      combo.children[2].firstChild.style.width = `${Math.max(0, eco.comboT / eco.comboWindow()) * 100}%`;
+      combo.dataset.heat = eco.combo >= 15 ? 3 : eco.combo >= 7 ? 2 : 1;
+      if (eco.combo > (this.lastCombo || 0)) this.replay(combo.children[0], 'pop');
+    }
+    this.lastCombo = eco.combo;
 
     if (this.fresh) {
       this.fresh.t -= dt;
@@ -181,8 +237,7 @@ export class Hud {
       if (id === 'melee') k = p.meleeCd / (0.4 * g.perks.attackSpeed());
       else if (id === 'shot') k = p.shotCd / (0.55 * g.perks.attackSpeed());
       else {
-        const locked = !g.skills.unlocked.has(id);
-        el.classList.toggle('locked', locked);
+        el.classList.toggle('locked', !g.skills.unlocked.has(id));
         k = g.skills.cds[id] / g.perks.cooldown(SKILLS.find((s) => s.id === id).cd);
       }
       if (el.classList.contains('basic')) el.classList.toggle('sel', g.input.attacks.at(-1) === id);
@@ -191,47 +246,18 @@ export class Hud {
     const skillBtn = this.el('selbtn'), ready = SKILLS.some((s) => g.skills.unlocked.has(s.id) && !(g.skills.cds[s.id] > 0));
     skillBtn.style.display = g.skills.unlocked.size ? '' : 'none'; // phones: only there once you have a skill
     skillBtn.classList.toggle('cooling', !ready);
-    // One-time nudges, each at the moment it is useful: send an email, then use a skill.
-    this.nudgeT = (this.nudgeT || 0) - dt;
-    if (this.nudgeT <= 0) {
-      this.nudgeT = 0.25;
-      const live = g.state === 'play' && g.time > 3 && !g.fan.isOpen;
-      let want = null;
-      if (live && !p.mailed && p.shouldMail()) want = 'mail';
-      else if (live && ready && !g.skills.used && p.pickTarget(9)) want = 'skill';
-      if (want) [this.hint, this.hintHold] = [want, 6];
-      else this.hintHold = Math.max(0, (this.hintHold || 0) - 1); // linger, so it does not flicker
-      const done = this.hint === 'mail' ? p.mailed : g.skills.used;
-      const on = !done && this.hintHold > 0 && !g.fan.isOpen ? this.hint : null;
-      if (on !== this.hintOn) {
-        this.hintOn = on;
-        const first = SKILLS.find((s) => g.skills.unlocked.has(s.id));
-        if (on) this.el('hint').innerHTML = on === 'mail' ? '<b>Too far to punch?</b> Send an email.'
-          : g.touch ? '<b>Hold ⚡ and slide</b> to use a skill' : `<b>Press ${first.key}</b> for ${first.name}, or hold E`;
-        this.el('hint').classList.toggle('on', !!on);
-        this.el('mail').classList.toggle('nudge', on === 'mail');
-        skillBtn.classList.toggle('nudge', on === 'skill');
-        for (const el of this.slotEls) el.classList.toggle('nudge', on === 'mail' ? el.dataset.id === 'shot' : on === 'skill' && el.dataset.id === first.id);
-      }
-    }
+    this.nudge(dt, ready, skillBtn);
 
     // Strategic Pause: tint the screen and count it down.
     const pausing = g.skills.pauseT > 0;
     this.el('pausefx').classList.toggle('on', pausing);
-    if (pausing) this.el('pausefx-t').textContent = `STRATEGIC PAUSE ${Math.ceil(g.skills.pauseT)}s`;
+    if (pausing) this.el('pausefx-t').textContent = `Strategic pause ${Math.ceil(g.skills.pauseT)}s`;
 
-    // Boss health bar
     const boss = g.enemies.find((e) => e.cfg.boss && e.awake && !e.dead);
     this.el('h-boss').classList.toggle('hidden', !boss);
     if (boss) {
       this.el('h-bossname').textContent = boss.cfg.name;
       this.el('h-bosshp').style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
-    }
-
-    this.chartT -= dt;
-    if (this.chartT <= 0) {
-      this.chartT = 0.5;
-      this.drawChart(eco.history);
     }
 
     for (let i = this.bubbles.length - 1; i >= 0; i--) {
@@ -250,311 +276,47 @@ export class Hud {
         this.floats.splice(i, 1);
       } else {
         this.place(f.el, f.x, f.y + f.t * 1.6, f.z);
-        f.el.style.opacity = 1 - f.t / 1.1;
+        f.el.style.opacity = Math.min(1, 2.2 * (1 - f.t / 1.1));
       }
     }
   }
 
-  drawChart(h) {
-    const c = this.chart, W = 220, H = 56;
-    c.clearRect(0, 0, W, H);
-    const max = Math.max(10, ...h);
-    c.beginPath();
-    h.forEach((val, i) => {
-      const x = (i / Math.max(1, h.length - 1)) * (W - 4) + 2;
-      const y = H - 4 - (val / max) * (H - 10);
-      if (i) c.lineTo(x, y);
-      else c.moveTo(x, y);
-    });
-    c.strokeStyle = '#3ddc84';
-    c.lineWidth = 2;
-    c.stroke();
-    c.lineTo(W - 2, H);
-    c.lineTo(2, H);
-    c.closePath();
-    c.fillStyle = 'rgba(61,220,132,0.15)';
-    c.fill();
-  }
-
-  // --- Full-screen menus ---
-  show(html, cls = '') {
-    this.pressed = null;
-    this.screen.innerHTML = `<div class="sheet ${cls}">${html}</div>`;
-    this.screen.classList.add('show');
-    this.screen.querySelectorAll('[data-act]').forEach((b) => {
-      b.onclick = (e) => {
-        // A thumb held on an attack when the menu opened must not press a button by lifting off.
-        // (e.detail is 0 for keyboard presses, which have no pointer.)
-        if (e.detail > 0 && this.pressed !== b) return;
-        this.on[b.dataset.act]?.(b.dataset.arg);
-      };
-    });
-  }
-
-  hideScreen() {
-    this.screen.classList.remove('show');
-    this.screen.innerHTML = '';
-    this.hud.classList.remove('hidden');
-  }
-
-  // --- Title, onboarding and pause ---
-  showTitle() {
-    this.kind = 'title';
-    this.show(`
-      <div class="logo">SHAREHOLDER<br><span>VALUE</span></div>
-      <p class="tag">Battle stakeholders. Close tickets. Get more tickets.<br>Reach <b>$1B</b> before the quarter ends, then face the Chief Vision Officer.</p>
-      <button class="btn" data-act="begin">Clock In</button>`);
-  }
-
-  showPause() {
-    this.kind = 'pause';
-    this.show(`<h1>OUT TO LUNCH</h1><p class="tag">The backlog will still be here when you get back.</p>
-      ${this.perkList()}
-      <button class="btn" data-act="resume">Back to Work</button>
-      <div><button class="link" data-act="howopen">How to play</button></div>`);
-  }
-
-  // --- Perks ---
-  showPerks(owned) {
-    this.el('h-perks').innerHTML = owned
-      .map((p) => `<i class="${p.rarity}${p.id === 'parachute' && this.g.perks.parachuteUsed ? ' used' : ''}" title="${esc(p.name)}: ${esc(p.desc)}">${p.icon}</i>`)
-      .join('');
-  }
-
-  // Your perks, spelled out on the pause screen.
-  perkList() {
-    const owned = this.g.perks.owned;
-    if (!owned.length) return '';
-    return `<div class="perklist">${owned.map((p) => `<div><i>${p.icon}</i><span><b>${p.name}</b> ${p.desc}${p.catch ? ` <em>${p.catch}</em>` : ''}</span></div>`).join('')}</div>`;
-  }
-
-  showDraft(d, hand, rerolls) {
-    this.kind = 'draft';
-    const cards = hand.map((p, i) => `<button type="button" class="perk ${p.rarity}" data-act="perk" data-arg="${i}" style="--i:${i}">
-        <span class="p-rar">${RARITY[p.rarity].label}</span>
-        <i>${p.icon}</i>
-        <span class="p-body"><b>${p.name}</b><span class="p-desc">${p.desc}</span>${p.catch ? `<span class="p-catch">${p.catch}</span>` : ''}<span class="p-quip">${p.quip}</span></span>
-        ${this.g.touch ? '' : `<kbd>${i + 1}</kbd>`}
-      </button>`).join('');
-    this.show(`<div class="draft">
-      <div class="d-kick">${d.kicker}</div>
-      <h1>${d.title}</h1>
-      <p class="tag">${d.sub}</p>
-      <h2>Choose one perk for this run</h2>
-      <div class="hand">${cards}</div>
-      ${rerolls > 0 ? `<button class="btn ghost small" data-act="reroll">Negotiate: new options (${rerolls} left)${this.g.touch ? '' : ' · R'}</button>` : '<p class="d-note">Negotiations are closed.</p>'}
-    </div>`);
-    this.screen.scrollTop = 0;
-  }
-
-  // The Enter key follows the main button on the title and tutorial screens.
-  onEnter() {
-    if (this.kind === 'title') this.on.begin();
-    else if (this.kind === 'how') this.on.how('next');
-  }
-
-  steps() {
-    const t = this.g.touch;
-    const icons = SKILLS.map((a) => `<span class="chip">${a.icon}</span>`).join('');
-    // A little scene: you, the attack, and someone near or far. Below it, the button that does it.
-    const demo = (dist, icon, name, click) => `<div class="demo"><div class="scene ${dist}"><i>🧑‍💼</i><em>${icon}</em><i>🙋</i></div>
-      <div class="demo-btn">${t ? `${icon} ${name}` : `🖱️ ${click}`}</div></div>`;
-    return [
-      {
-        title: 'How to move',
-        art: t
-          ? '<div class="mock-stick"><i>▲</i><i>▼</i><i>◀</i><i>▶</i><div class="knob"></div></div>'
-          : '<div class="keys"><kbd>W</kbd><div><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div></div>',
-        text: t
-          ? 'Drag your <b>left thumb</b> on the left side of the screen, or use the joystick at the bottom left.'
-          : 'Walk with <b>W A S D</b>. Turn the camera with the <b>← →</b> arrow keys.',
-      },
-      {
-        title: 'Up close? Hard No',
-        art: demo('close', '👊', 'Hard No', 'Left click'),
-        text: (t ? 'Hold <b>👊 Hard No</b>' : 'Hold <b>left click</b>') + ' to lunge at people next to you and shove them back. It aims for you.',
-      },
-      {
-        title: 'Far away? Reply-All',
-        art: demo('far', '✉️', 'Reply-All', 'Right click'),
-        text: (t ? 'Hold <b>✉️ Reply-All</b>' : 'Hold <b>right click</b>') + ' to email people across the room. It also hits everyone standing near them.',
-      },
-      {
-        title: 'Skills',
-        art: `<div class="chips">${icons}</div>`,
-        text: (t
-          ? 'Every promotion gives you a skill. <b>Hold ⚡</b>, slide to one and let go. The game nearly stops while you choose.'
-          : 'Every promotion gives you a skill. Use them with <b>J K L U I</b>, or <b>hold E</b> to slow the game and choose with the mouse.'),
-      },
-      {
-        title: 'Reduce burnout',
-        art: '<div class="burn-art"><div class="bar"><div style="width:64%"></div></div><span>☕</span></div>',
-        text: 'Every hit raises <b>Burnout</b>, and at 100 you are done. Stand next to a glowing <b>coffee machine</b> to cut it, or stay out of trouble for a few seconds and it fades.',
-      },
-    ];
-  }
-
-  // `then` is where to go afterwards: 'start' (begin the game), 'pause' or 'title'.
-  showHow(step, then) {
-    this.kind = 'how';
-    this.howStep = step;
-    this.howThen = then;
-    const steps = this.steps(), st = steps[step], last = step === steps.length - 1;
-    const dots = steps.map((_, i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('');
-    this.show(`<div class="how">
-      <div class="dots">${dots}</div>
-      <div class="how-art">${st.art}</div>
-      <h2><small>${step + 1} of ${steps.length}</small>${st.title}</h2>
-      <p class="how-text">${st.text}</p>
-      <div class="how-nav">
-        ${step > 0 ? '<button class="btn ghost" data-act="how" data-arg="back">Back</button>' : ''}
-        <button class="btn" data-act="how" data-arg="next">${last ? (then === 'start' ? 'Start Working' : 'Got It') : 'Next'}</button>
-      </div>
-    </div>`);
-  }
-
-  howAction(arg) {
-    const n = this.steps().length;
-    if (arg === 'back') return this.showHow(Math.max(0, this.howStep - 1), this.howThen);
-    if (arg === 'next' && this.howStep < n - 1) return this.showHow(this.howStep + 1, this.howThen);
-    // The tutorial cannot be skipped: it only finishes from "next" on the last step.
-    if (arg !== 'next') return;
-    if (this.howThen === 'start') this.on.start();
-    else if (this.howThen === 'pause') this.showPause();
-    else this.showTitle();
-  }
-
-  // The second half of a promotion: choose a skill.
-  showSkills(left) {
-    this.kind = 'draft';
-    const cards = left.map((s, i) => `<button type="button" class="perk skillcard" data-act="perk" data-arg="${i}" style="--i:${i}">
-        <i>${s.icon}</i>
-        <span class="p-body"><b>${s.name}</b><span class="p-desc">${s.short}</span></span>
-        ${this.g.touch ? '' : `<kbd>${i + 1}</kbd>`}
-      </button>`).join('');
-    this.show(`<div class="draft">
-      <div class="d-kick">AND A NEW SKILL</div>
-      <h1>Choose a skill to learn</h1>
-      <p class="tag">${this.g.touch ? 'Use it any time: hold ⚡, slide and let go.' : 'Use it any time with its key, or hold E.'}</p>
-      <div class="hand skills" style="--n:${left.length}">${cards}</div>
-    </div>`);
-    this.screen.scrollTop = 0;
-  }
-
-  showEnd(kind) {
-    this.kind = 'end';
-    this.endKind = kind;
-    const eco = this.g.economy, e = ENDINGS[kind], won = kind === 'win';
-    const sc = eco.score(won);
-    this.score = { ...sc, won };
-    this.review = new ReviewCard(this.g, kind);
-    const parts = [`${fmtSV(eco.sv)} Shareholder Value`];
-    if (won) parts.push(`+${sc.win} win bonus`, `+${sc.time} speed bonus`);
-    this.show(`<div class="end"><div class="end-head"><h1 class="${won ? 'win' : 'lose'}">${e.title}</h1><p class="tag">${e.sub}</p></div>
-      <div class="end-card">${this.reviewHtml(savedName())}</div>
-      <div class="end-side"><div class="scorebox"><small>Your score</small><b>${fmtNum(sc.total)}</b><span>${parts.join(' · ')}</span></div>
-      <form id="lb-form" class="lb-form" autocomplete="off">
-        <label for="lb-name">Enter your name to see where you rank</label>
-        <div class="lb-entry">
-          <input id="lb-name" maxlength="${MAX_NAME}" placeholder="Your name" value="${esc(savedName())}" enterkeyhint="done" autocapitalize="words">
-          <button class="btn" type="submit">Submit</button>
-        </div>
-        <div class="lb-msg" id="lb-msg"></div>
-      </form>
-      <div><button class="link" data-act="restart">${won ? 'Start next quarter without submitting' : 'Reapply without submitting'}</button></div></div></div>`, 'wide');
-    const input = this.el('lb-name');
-    if (!this.g.touch) input.focus({ preventScroll: true });
-    // Put the name on the review as it is typed, without redrawing on every key.
-    input.addEventListener('input', () => {
-      clearTimeout(this.nameTimer);
-      this.nameTimer = setTimeout(() => this.renderReview(input.value), 250);
-    });
-    this.el('lb-form').addEventListener('submit', (ev) => {
-      ev.preventDefault();
-      this.submitScore(input.value);
-    });
-  }
-
-  // --- Performance Review ---
-  reviewHtml(name) {
-    const share = this.g.touch && navigator.share ? 'Share my review' : 'Copy review image';
-    return `<img id="rv-img" src="${this.review.render(cleanName(name))}" alt="${esc(reviewText(this.review.d))}">
-      <div class="rv-btns"><button class="btn" type="button" data-act="share">${share}</button>
-      <button class="link" type="button" data-act="saveimg">Save image</button><button class="link" type="button" data-act="copytext">Copy text</button></div>
-      <div class="lb-msg" id="rv-msg" role="status"></div>`;
-  }
-
-  renderReview(name) {
-    const img = this.el('rv-img');
-    if (img) img.src = this.review.render(cleanName(name));
-  }
-
-  async shareMsg(result) {
-    const text = await result;
-    const el = this.el('rv-msg');
-    if (el) el.textContent = text;
-  }
-
-  async submitScore(name) {
-    if (this.submitting) return;
-    clearTimeout(this.nameTimer);
-    const msg = this.el('lb-msg'), btn = this.el('lb-form').querySelector('button');
-    if (!cleanName(name)) {
-      msg.textContent = 'Type a name first.';
-      return;
+  // One-time nudges, each at the moment it is useful: send an email, then use a skill.
+  nudge(dt, ready, skillBtn) {
+    const g = this.g, p = g.player;
+    this.nudgeT -= dt;
+    if (this.nudgeT > 0) return;
+    this.nudgeT = 0.25;
+    const live = g.state === 'play' && g.time > 3 && !g.fan.isOpen;
+    let want = null;
+    if (live && !p.mailed && p.shouldMail()) want = 'mail';
+    else if (live && ready && !g.skills.used && p.pickTarget(9)) want = 'skill';
+    if (want) [this.hint, this.hintHold] = [want, 6];
+    else this.hintHold = Math.max(0, this.hintHold - 1); // linger, so it does not flicker
+    const done = this.hint === 'mail' ? p.mailed : g.skills.used;
+    const on = !done && this.hintHold > 0 && !g.fan.isOpen ? this.hint : null;
+    if (on === this.hintOn) return;
+    this.hintOn = on;
+    const first = SKILLS.find((s) => g.skills.unlocked.has(s.id));
+    if (on) {
+      this.el('hint').innerHTML = on === 'mail' ? '<b>Too far to punch?</b> Send an email.'
+        : g.touch ? '<b>Hold Skills and slide</b> to use one' : `<b>Press ${first.key}</b> for ${first.name}, or hold E`;
     }
-    this.submitting = true;
-    btn.disabled = true;
-    msg.textContent = 'Submitting…';
-    const entry = { name: cleanName(name), score: this.score.total, won: this.score.won, title: RANKS[this.g.economy.rank].title };
-    try {
-      this.showBoard(await submitScore(entry), entry);
-    } catch (err) {
-      msg.textContent = err.message || 'Could not save your score.';
-      btn.disabled = false;
-    }
-    this.submitting = false;
+    this.el('hint').classList.toggle('on', !!on);
+    this.el('mail').classList.toggle('nudge', on === 'mail');
+    skillBtn.classList.toggle('nudge', on === 'skill');
+    for (const el of this.slotEls) el.classList.toggle('nudge', on === 'mail' ? el.dataset.id === 'shot' : on === 'skill' && el.dataset.id === first.id);
   }
 
-  boardRow(rank, r, you) {
-    return `<div class="lb-row${you ? ' you' : ''}"><span class="r">${fmtNum(rank)}</span><span class="n">${esc(r.name)}</span>` +
-      `<span class="t">${esc(r.title || '')}</span><span class="s">${fmtNum(r.score)}</span><span class="w">${r.won ? '🏆' : ''}</span></div>`;
-  }
-
-  showBoard(res, entry) {
-    this.kind = 'board';
-    const won = this.endKind === 'win';
-    const rows = res.top.map((r, i) => this.boardRow(i + 1, r, r.id === res.id)).join('');
-    const mine = res.rank > res.top.length ? `<div class="lb-gap">⋯</div>${this.boardRow(res.rank, entry, true)}` : '';
-    const where = res.source === 'global' ? 'worldwide' : 'on this device';
-    const note = res.fellBack
-      ? 'Could not reach the global board, so this score was saved on this device only.'
-      : res.source === 'local' ? 'Scores are saved on this device.' : '';
-    const flair = res.rank === 1 ? '<div class="lb-flair">Number one. Expect a meeting about it.</div>' : '';
-    this.show(`<div class="end"><div class="end-head"><h1>LEADERBOARD</h1></div>
-      <div class="end-card">${this.reviewHtml(entry.name)}</div>
-      <div class="end-side"><p class="rankline">You ranked <b>#${fmtNum(res.rank)}</b> of ${fmtNum(res.total)} ${where}</p>${flair}
-      <div class="board">${rows}${mine}</div>
-      ${note ? `<p class="lb-note">${note}</p>` : ''}
-      <button class="btn" data-act="restart">${won ? 'Start Next Quarter' : 'Reapply'}</button></div></div>`, 'wide');
-    this.screen.scrollTop = 0;
-  }
-
-  // ---- Skill unlocked: a big celebration over whatever screen is up ----
+  // --- Skill learned: a certificate for a course nobody took ---
   // `done` runs once, when it ends or is tapped away.
   celebrateUnlock(id, done) {
     const s = SKILLS.find((k) => k.id === id);
     if (!s) return;
-    const hint = this.g.touch ? '<b>Hold ⚡</b> and slide to use it' : `Press <b>${s.key}</b> or hold <b>E</b>`;
-    const colors = ['#ffd166', '#3ddc84', '#4cc9f0', '#ff8fab', '#c77dff'];
-    const confetti = Array.from({ length: 34 }, (_, i) => {
-      const dx = Math.round((Math.random() - 0.5) * 120), dy = Math.round(-10 + Math.random() * 70);
-      return `<i style="--dx:${dx}vw;--dy:${dy}vh;--r:${Math.round(Math.random() * 720 - 360)}deg;--d:${(Math.random() * 0.25).toFixed(2)}s;--c:${colors[i % colors.length]}"></i>`;
-    }).join('');
+    const how = this.g.touch ? '<b>Hold Skills</b> and slide to use it' : `Press <b>${s.key}</b> or hold <b>E</b> to use it`;
     const fx = this.el('unlockfx');
-    fx.innerHTML = `<div class="rays"></div>${confetti}
-      <div class="u-card"><div class="u-kick">SKILL UNLOCKED</div><div class="u-icon">${s.icon}</div>
-      <div class="u-name">${s.name}</div><div class="u-desc">${s.desc}</div><div class="u-hint">${hint}</div></div>`;
+    fx.innerHTML = `<div class="cert"><div class="c-in"><small>This certifies that you sat through</small><h1>${s.name}</h1>
+      <div class="c-icon">${icon(s.icon)}</div><p>${s.desc}</p><div class="c-how">${how}</div></div><div class="seal"><span>40 min<br>module</span></div></div>`;
     let over = false;
     const end = () => {
       if (over) return;
@@ -565,11 +327,10 @@ export class Hud {
     };
     const shown = performance.now();
     fx.onclick = () => performance.now() - shown > 400 && end();
-    fx.classList.remove('show');
-    void fx.offsetWidth; // restart the animation
-    fx.classList.add('show');
+    this.replay(fx);
     clearTimeout(this.fxTimer);
-    this.fxTimer = setTimeout(end, 2300);
+    this.fxTimer = setTimeout(end, 2600);
+    this.g.audio.sfx('paper');
     this.fresh = { id, t: 12 };
     try {
       navigator.vibrate?.([40, 50, 90]);

@@ -1,17 +1,17 @@
 import { Q } from './data/quips.js';
 
 export const SKILLS = [
-  { id: 'dash', name: 'Out of Office', short: 'Dash away and vanish for a moment', icon: '💨', key: 'J', code: 'KeyJ', alt: 'Space', cd: 4, desc: 'Dash away and turn invisible for a moment. Your auto-reply handles the rest.' },
-  { id: 'shield', name: 'Calendar Block', short: 'Block all damage for 4 seconds', icon: '📅', key: 'K', code: 'KeyK', cd: 14, desc: '"Focus time" blocks all damage, slows and pulls for 4 seconds.' },
-  { id: 'delegate', name: 'Delegate', short: 'Turn the nearest person into an ally', icon: '👉', key: 'L', code: 'KeyL', cd: 16, desc: 'Turn the nearest stakeholder into an ally for 10 seconds. It is their problem now.' },
-  { id: 'blast', name: 'Synergy Blast', short: 'Knock back everyone nearby', icon: '💥', key: 'U', code: 'KeyU', cd: 12, desc: 'A shockwave of pure alignment damages and knocks back everyone nearby.' },
-  { id: 'pause', name: 'Strategic Pause', short: 'Slow everyone else for 5 seconds', icon: '⏸️', key: 'I', code: 'KeyI', cd: 25, desc: 'Slow every stakeholder to a crawl for 5 seconds while you "take this offline".' },
+  { id: 'dash', name: 'Out of Office', short: 'Dash away and vanish for a moment', icon: 'suitcase', key: 'J', code: 'KeyJ', alt: 'Space', cd: 4, desc: 'Dash away and turn invisible for a moment. Your auto-reply handles the rest.' },
+  { id: 'shield', name: 'Calendar Block', short: 'Block all damage for 4 seconds', icon: 'calendar', key: 'K', code: 'KeyK', cd: 14, desc: '"Focus time" blocks all damage, slows and pulls for 4 seconds.' },
+  { id: 'delegate', name: 'Delegate', short: 'Turn the nearest person into an ally', icon: 'handoff', key: 'L', code: 'KeyL', cd: 16, desc: 'Turn the nearest stakeholder into an ally for 10 seconds. It is their problem now.' },
+  { id: 'blast', name: 'Synergy Blast', short: 'Knock back everyone nearby', icon: 'megaphone', key: 'U', code: 'KeyU', cd: 12, desc: 'A shockwave of pure alignment damages and knocks back everyone nearby.' },
+  { id: 'pause', name: 'Strategic Pause', short: 'Slow everyone else for 5 seconds', icon: 'clock', key: 'I', code: 'KeyI', cd: 25, desc: 'Slow every stakeholder to a crawl for 5 seconds while you "take this offline".' },
 ];
 
 // Everything on the attack bar: the two attacks you always have, then the skills.
 export const ATTACKS = [
-  { id: 'melee', name: 'Hard No', icon: '👊', key: 'Left click', basic: true },
-  { id: 'shot', name: 'Reply-All', icon: '✉️', key: 'Right click', basic: true },
+  { id: 'melee', name: 'Hard No', icon: 'no', key: 'Left click', basic: true },
+  { id: 'shot', name: 'Reply-All', icon: 'mail', key: 'Right click', basic: true },
   ...SKILLS.map((s) => ({ id: s.id, name: s.name, icon: s.icon, key: s.key })),
 ];
 
@@ -43,8 +43,11 @@ export class Skills {
   }
 
   update(dt) {
+    const g = this.g;
+    const audited = g.enemies.some((e) => e.cfg.audits && !e.ally && !e.dead && e.pos.distanceTo(g.player.pos) < e.cfg.audits);
+    if (audited) g.player.tellOnce('audit', 'Badge audit in progress. Skills will not recharge until the auditor is dealt with.');
     for (const s of SKILLS) {
-      if (this.cds[s.id] > 0) this.cds[s.id] -= dt;
+      if (this.cds[s.id] > 0 && !audited) this.cds[s.id] -= dt;
       if (this.noteT[s.id] > 0) this.noteT[s.id] -= dt;
     }
     if (this.pauseT > 0) {
@@ -95,7 +98,7 @@ export class Skills {
         this.noteT[s.id] = 1.2;
         return false;
       }
-      target.setAlly(10);
+      target.setAlly(10 * (g.run.job.ally || 1));
     } else if (s.id === 'dash') {
       p.dash();
     } else if (s.id === 'shield') {

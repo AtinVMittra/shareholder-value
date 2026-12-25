@@ -1,4 +1,5 @@
 import { SKILLS } from './skills.js';
+import { icon } from './icons.js';
 
 const SLOW = 0.05; // how fast the game runs while you are choosing
 const RADIUS = 122; // from the middle of the fan to each skill
@@ -21,7 +22,7 @@ export class Fan {
     this.el = document.createElement('div');
     this.el.id = 'fan';
     this.el.innerHTML = `<div class="f-label"><b></b><span></span></div><div class="f-mid">Cancel</div>` +
-      SKILLS.map((s, i) => `<button type="button" class="f-item" data-i="${i}" aria-label="${s.name}"><i>${s.icon}</i><b></b></button>`).join('');
+      SKILLS.map((s, i) => `<button type="button" class="f-item" data-i="${i}" aria-label="${s.name}">${icon(s.icon)}<b></b></button>`).join('');
     document.getElementById('hud').appendChild(this.el);
     this.items = [...this.el.querySelectorAll('.f-item')];
     this.label = this.el.querySelector('.f-label');

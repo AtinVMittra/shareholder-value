@@ -24,27 +24,46 @@ Holding both uses whichever you pressed last.
 | Left / Right arrows | Rotate the camera |
 | Scroll | Zoom |
 | Esc or P | Pause |
-| M | Mute |
+| M | Mute everything (music and effects also have separate switches on the pause screen) |
+| R | Negotiate for new perks, or Reapply on the end screen |
 
-Every time you press Clock In, a five-step tutorial (move, Hard No, Reply-All, skills, burnout) runs first. It cannot be skipped. You can reopen it from "How to play" on the pause screen.
+Every time you press Clock In, a five-step tutorial (move, Hard No, Reply-All, skills, burnout) runs first. It cannot be skipped.
+**Reapply** on the end screen goes straight into another run. You can reopen it from "How to play" on the pause screen.
 
 ### Phone and tablet
 
 | Input | Action |
 | --- | --- |
 | Left thumb: joystick icon at the bottom left, or drag anywhere on the left side | Move |
-| Right thumb, hold 👊 | Hard No |
-| Right thumb, hold ✉️ | Reply-All |
-| Right thumb, hold ⚡ (once you have a skill) | Skill fan: the game nearly stops. Slide towards a skill and let go to use it, or let go in the middle to cancel. You can also tap ⚡, then tap a skill. |
+| Right thumb, hold Hard No (the hand) | Hard No |
+| Right thumb, hold Reply-All (the envelope) | Reply-All |
+| Right thumb, hold Skills (once you have a skill) | Skill fan: the game nearly stops. Slide towards a skill and let go to use it, or let go in the middle to cancel. You can also tap Skills, then tap a skill. |
 | II button | Pause |
 
 The game works in portrait,
 but landscape is better. Add `?touch` to the URL to force the phone layout on a desktop browser.
 
+## A quarter
+
+A quarter is 5 minutes, and each promotion adds 30 seconds. Reach $1B and the Earnings Call starts: the money and the clock stop until you beat the Chief Vision Officer.
+Then you choose: cash out with your bonus, or risk another quarter. Fail that one and you leave with half your Shareholder Value.
+
+- **Synergy**: every defeated stakeholder and closed ticket pays more than the last, up to ×3. It runs out if you slow down, and a hit costs you half of it.
+- **Backlog**: every open ticket adds 1% to your pay, up to double, and brings more stakeholders.
+
+## Daily Standup, challenges and teams
+
+- **Daily Standup**: everyone gets the same policy, job, perks and stakeholders for the day (it changes at midnight, local time), and one attempt that counts. The result can be shared as text without spoilers.
+- **Challenge a colleague**: copies a link to the run you just played, with your score to beat. `?c=` in the link holds the run.
+- **Teams**: type a team name with your score. `?team=DESIGN` fills it in, and `?standup` opens the Daily Standup.
+- **Employee File**: goals unlock other jobs, extra perks and hats. It is saved on the device.
+
+Standups and challenges use only the perks everybody has. The deals are the same for everyone, but the fight itself still plays out differently each time.
+
 ## Promotion perks
 
 Every promotion, and each mini-boss you beat, offers 3 random perks. Pick one with a click, a tap or the 1 to 3 keys.
-You can ask for new options once per run (R, or the button). Red perks are strong but come with a catch.
+You can ask for new options once per run (R, or the button). Pink slips are strong but come with a catch.
 A promotion then lets you choose one of the five skills. Perks last for the run. Stakeholders get tougher with each perk you hold.
 
 ## Performance Review
@@ -65,7 +84,7 @@ Then open http://localhost:5183.
 ## Build and deploy
 
 Every push to `main` builds the game and publishes it to GitHub Pages through
-`.github/workflows/deploy.yml`. The game has no server and makes no network calls.
+`.github/workflows/deploy.yml`. The game has no server. The only network calls are to the leaderboard.
 
 To build it yourself, run `npm run build`. This writes a static site to `dist/` that any static host can serve.
 
@@ -76,23 +95,32 @@ To build it yourself, run `npm run build`. This writes a static site to `dist/` 
 - `src/skills.js`: the five unlockable skills.
 - `src/data/perks.js` and `src/perks.js`: the perks' text and odds, and what they do.
 - `src/data/feedback.js` and `src/review.js`: the Performance Review's writing and drawing.
+- `src/data/career.js` and `src/career.js`: jobs, hats and goals.
+- `src/data/policies.js` and `src/run.js`: Daily Standup policies, challenge links and shared randomness.
+- `src/screens.js`, `src/hud.js` and `src/styles.css`: the paperwork. `src/icons.js` holds every icon.
+- `src/audio.js`: sound effects and the hold music, all synthesized.
 - `src/fan.js`: the skill fan and its slow motion.
 - `src/economy.js`: Shareholder Value, promotions, the backlog and the quarter timer.
 - `src/world/office.js`: the floor plan and furniture.
 
 ## Leaderboard
 
-At the end of a run the player types a name and sees their rank. Score is Shareholder Value in $M, plus 500 for
-beating the Chief Vision Officer and 1 point per 10 seconds left on the clock when $1B was reached.
+At the end of a run the player types a name and sees their rank. Score is Shareholder Value in $M. Cashing out
+adds 500 for the first quarter beaten, 1,000 for the second and so on, plus 1 point per 5 seconds left on each clock.
 
 By default scores are saved on each player's own device. To make the board shared by everyone:
 
 1. Create a free project at https://supabase.com.
-2. In its SQL Editor, run `supabase/schema.sql`.
+2. In its SQL Editor, run `supabase/schema.sql`, then `supabase/teams-and-standups.sql`.
 3. Put the project URL and the publishable key (Project Settings, API Keys, the `sb_publishable_` one, never the secret key) into `src/config.js`, then push.
 
-This repo is already connected to its own Supabase project.
+This repo is already connected to its own Supabase project. Until `teams-and-standups.sql` has been run there, normal scores
+work as before, and standup and team boards are kept on each device.
 
 The anon key is meant to be public, and the table only allows reading and adding rows. Anyone can still submit a fake
 score from the browser, and you remove bad rows from the Supabase dashboard. If the global board is unreachable the
 game falls back to saving the score on the device.
+
+## Fonts
+
+Libre Franklin, Courier Prime and Reenie Beanie, all under the SIL Open Font License, bundled through Fontsource.

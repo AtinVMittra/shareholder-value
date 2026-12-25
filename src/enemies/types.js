@@ -9,6 +9,13 @@ const HAIRS = [0x2b1d0e, 0x111111, 0x7a4a21, 0xd9b36c, 0x8a8a8a, 0xb5651d];
 const TOOL_COLORS = [0xff5d8f, 0x4cc9f0, 0xffd60a, 0x80ed99, 0xb388ff];
 export const person = (o = {}) => () => ({ shirt: pick(SHIRTS), skin: pick(SKINS), hair: pick(HAIRS), ...o });
 
+function floorRing(r, color) {
+  const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.07, 4, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6 }));
+  m.rotation.x = Math.PI / 2;
+  m.position.y = 0.12;
+  return m;
+}
+
 // The regular stakeholders. `value` is $M of Shareholder Value before the rank multiplier.
 export const TYPES = {
   quickask: {
@@ -61,6 +68,35 @@ export const TYPES = {
     name: 'AI Agent', hp: 20, speed: 8.4, contact: 5, value: 0, radius: 0.45, quips: Q.aibot, height: 2.2,
     look: () => ({ shirt: 0xcfd8dc, pants: 0x90a4ae, skin: 0x80deea, hair: 0x00bcd4, scale: 0.7 }),
   },
+  // An AI Agent that works the open-plan floor and is worth something, unlike the boss's.
+  agent: {
+    name: 'AI Agent', hp: 20, speed: 8, contact: 4, value: 2.5, radius: 0.45, quips: Q.aibot, height: 2.2,
+    look: () => ({ shirt: 0xcfd8dc, pants: 0x90a4ae, skin: 0x80deea, hair: 0x00bcd4, scale: 0.7 }),
+  },
+  auditor: {
+    name: 'Badge Auditor', hp: 80, speed: 4.2, contact: 7, value: 9, radius: 0.7, quips: Q.auditor, audits: 8,
+    look: person({ shirt: 0x2b3440, pants: 0x1d232c, tie: 0xffc629, scale: 1.1, prop: { w: 0.25, h: 0.5, d: 0.12, color: 0xe8483b } }),
+    init(e) {
+      e.ring = floorRing(8, 0xe8483b);
+      e.group.add(e.ring);
+    },
+  },
+  calibrator: {
+    name: 'Calibrator', hp: 55, speed: 4.4, keepDist: 13, contact: 4, value: 11, quips: Q.calibrator,
+    look: person({ shirt: 0x58b06c, pants: 0x33413a, prop: { w: 0.6, h: 0.45, d: 0.05, color: 0xffffff } }),
+    tick(e, g) {
+      if (e.cd > 0) return;
+      e.cd = 2.2;
+      let any = false;
+      for (const o of g.enemies) {
+        if (o === e || o.ally || o.dead || o.cfg.boss || o.hp >= o.maxHp || o.pos.distanceTo(e.pos) > 9) continue;
+        o.hp = Math.min(o.maxHp, o.hp + 22);
+        g.hud.float(o.pos, 'MEETS EXPECTATIONS', 'bad');
+        any = true;
+      }
+      if (any) g.combat.ring(e.pos, 9, 0x58b06c, 0.5);
+    },
+  },
   // Your Own Intern: always an ally, never spawned by the Spawner.
   intern: {
     name: 'Your Intern', permanent: true, hp: 100, speed: 7.4, value: 0, height: 2.5,
@@ -76,26 +112,29 @@ export class Spawner {
   }
 
   update(dt) {
-    const g = this.g, eco = g.economy;
+    const g = this.g, eco = g.economy, pol = g.run.policy || {};
     this.t -= dt;
     if (this.t > 0) return;
     const crowded = g.perks.has('openoffice');
-    this.t = Math.max(1.2, 4.5 - eco.backlog * 0.1 - eco.rank * 0.3) * (crowded ? 0.6 : 1);
+    this.t = Math.max(1.2, 4.5 - eco.backlog * 0.1 - eco.rank * 0.3) * (crowded ? 0.6 : 1) * (pol.spawn || 1);
     const zn = zoneAt(g.player.pos.x, g.player.pos.z);
-    if (zn.id === 'exec') return; // the boss brings his own people
+    if (zn.id === 'exec' && eco.frozen) return; // the boss brings his own people
     let alive = 0;
     for (const e of g.enemies) if (!e.cfg.boss && !e.ally) alive++;
-    const cap = Math.min(16, 5 + eco.rank * 2 + Math.floor(eco.backlog / 6)) + (crowded ? 5 : 0);
+    const cap = Math.min(16, 5 + eco.rank * 2 + Math.floor(eco.backlog / 6)) + (crowded ? 5 : 0) + (pol.cap || 0);
     if (alive >= cap) return;
     const pool = ['quickask', 'quickask'];
     if (eco.rank >= 1) pool.push('evangelist', 'magnet');
     if (eco.rank >= 2) pool.push('process', 'evangelist');
-    if (eco.rank >= 3) pool.push('process', 'magnet');
+    if (eco.rank >= 3) pool.push('process', 'magnet', 'auditor');
+    if (eco.rank >= 4) pool.push('calibrator');
+    if (pol.pool) pool.push(...pol.pool);
+    const type = pool[Math.floor(g.run.rand('people') * pool.length)];
     for (let i = 0; i < 12; i++) {
       const pt = g.world.randomFreePoint(zn);
       const d = Math.hypot(pt.x - g.player.pos.x, pt.z - g.player.pos.z);
       if (d > 14 && d < 36) {
-        g.spawn(pick(pool), pt.x, pt.z);
+        g.spawn(type, pt.x, pt.z);
         return;
       }
     }

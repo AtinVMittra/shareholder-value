@@ -14,6 +14,9 @@ export class Combat {
     this.ringGeo.rotateX(-Math.PI / 2);
     this.arcGeo = new THREE.RingGeometry(1.1, 3.4, 10, 1, Math.PI / 2 - 1.2, 2.4);
     this.arcGeo.rotateX(-Math.PI / 2);
+    this.paperGeo = new THREE.PlaneGeometry(0.42, 0.56);
+    this.paperMats = [0xffffff, 0xffffff, 0xfff0a8, 0xf9c6d6].map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
+    this.sheets = [];
     this.puddleGeo = new THREE.CylinderGeometry(1, 1, 0.06, 14);
   }
 
@@ -77,6 +80,18 @@ export class Combat {
     const x = pr.mesh.position.x, z = pr.mesh.position.z;
     const dx = best.pos.x - x, dz = best.pos.z - z, l = Math.hypot(dx, dz) || 1;
     this.shoot({ x, z, dir: { x: dx / l, z: dz / l }, speed: 26, dmg: pr.dmg, friendly: true, color: 0xffe066, size: 0.45, splash: pr.splash, life: 0.8, mail: true, bounce: pr.bounce - 1, skip });
+  }
+
+  // Paperwork goes everywhere when somebody is let go.
+  papers(pos, n) {
+    for (let i = 0; i < n && this.sheets.length < 90; i++) {
+      const m = new THREE.Mesh(this.paperGeo, this.paperMats[i % 4]);
+      const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 4;
+      m.position.set(pos.x, 1.2 + Math.random(), pos.z);
+      m.rotation.set(Math.random() * 6, Math.random() * 6, 0);
+      this.g.scene.add(m);
+      this.sheets.push({ m, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: 4 + Math.random() * 4, spin: 4 + Math.random() * 8, t: 0 });
+    }
   }
 
   addPuddle(x, z) {
@@ -152,6 +167,25 @@ export class Combat {
       f.t += dt;
       f.step(Math.min(1, f.t / f.dur));
       if (f.t >= f.dur) this.kill(this.fx, i);
+    }
+
+    for (let i = this.sheets.length - 1; i >= 0; i--) {
+      const s = this.sheets[i];
+      s.t += dt;
+      if (s.m.position.y > 0.08) {
+        s.vy = Math.max(-2.2, s.vy - 14 * dt); // paper falls slowly
+        s.m.position.x += s.vx * dt;
+        s.m.position.y += s.vy * dt;
+        s.m.position.z += s.vz * dt;
+        s.vx *= 1 - 1.5 * dt;
+        s.vz *= 1 - 1.5 * dt;
+        s.m.rotation.x += s.spin * dt;
+        s.m.rotation.z += s.spin * 0.6 * dt;
+      } else s.m.rotation.set(-Math.PI / 2, 0, s.m.rotation.z);
+      if (s.t > 2.6) {
+        g.scene.remove(s.m);
+        this.sheets.splice(i, 1);
+      }
     }
 
     for (let i = this.puddles.length - 1; i >= 0; i--) {

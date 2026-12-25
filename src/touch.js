@@ -1,3 +1,5 @@
+import { icon } from './icons.js';
+
 // Phone controls: a joystick on the left thumb, a button for each of the two attacks on the right thumb,
 // and, once a skill is unlocked, a button for the skill fan (see fan.js).
 export function initTouch(g) {
@@ -7,9 +9,9 @@ export function initTouch(g) {
   wrap.innerHTML = `
     <div id="stickhint" aria-hidden="true"><i>▲</i><i>▼</i><i>◀</i><i>▶</i><div class="pad"></div></div>
     <div id="stick" style="display:none"><div id="knob"></div></div>
-    <button id="selbtn" type="button" aria-label="Skills: hold and slide" style="display:none"><i>⚡</i><span>Skills</span></button>
-    <button id="mail" class="atk" type="button"><i>✉️</i><span>Reply-All</span></button>
-    <button id="punch" class="atk" type="button"><i>👊</i><span>Hard No</span></button>
+    <button id="selbtn" type="button" aria-label="Skills: hold and slide" style="display:none">${icon('skills')}<span>Skills</span></button>
+    <button id="mail" class="atk" type="button">${icon('mail')}<span>Reply-All</span></button>
+    <button id="punch" class="atk" type="button">${icon('no')}<span>Hard No</span></button>
     <div id="tbtns">
       <button id="b-pause" type="button" aria-label="Pause">II</button>
     </div>`;
