@@ -95,20 +95,13 @@ export class Skills {
     } else if (s.id === 'shield') {
       p.shieldT = 4;
     } else if (s.id === 'blast') {
-      g.combat.ring(p.pos, 9, 0x4cc9f0, 0.45);
-      g.shake = 0.4;
-      for (const e of [...g.enemies]) {
-        if (e.ally || e.dead) continue;
-        const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z;
-        const d = Math.hypot(dx, dz) || 0.001;
-        if (d < 9 + e.radius) e.damage(45, { x: dx / d, z: dz / d }, 26);
-      }
+      g.combat.blast(p.pos, 9, 45, 0x4cc9f0);
     } else if (s.id === 'pause') {
       this.pauseT = 5;
       g.hud.toast(Q.pause);
     }
 
-    this.cds[s.id] = s.cd;
+    this.cds[s.id] = g.perks.cooldown(s.cd);
     g.audio.sfx('skill');
     g.hud.float(p.pos, CALLOUT[s.id], 'good');
     return true;

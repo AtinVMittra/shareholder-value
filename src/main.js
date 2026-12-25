@@ -5,6 +5,7 @@ import { Player } from './player.js';
 import { Combat } from './combat.js';
 import { Economy } from './economy.js';
 import { Skills } from './skills.js';
+import { Perks } from './perks.js';
 import { Hud } from './hud.js';
 import { Sfx } from './audio.js';
 import { Enemy } from './enemies/base.js';
@@ -40,7 +41,7 @@ scene.add(sun, sun.target);
 // --- Game state shared by every system ---
 const g = {
   scene, camera, renderer,
-  state: 'title', // title | play | paused | tree | over
+  state: 'title', // title | play | paused | tree | draft | over
   time: 0,
   timeScale: 1,
   shake: 0,
@@ -66,6 +67,7 @@ g.combat = new Combat(g);
 g.player = new Player(g);
 g.economy = new Economy(g);
 g.skills = new Skills(g);
+g.perks = new Perks(g);
 initTouch(g);
 g.spawner = new Spawner(g);
 g.registry = { ...TYPES, ...BOSSES };
@@ -118,6 +120,8 @@ g.hud.on.unlock = (id) => {
   if (g.skills.unlock(id)) g.hud.celebrateUnlock(id);
   g.hud.showTree();
 };
+g.hud.on.perk = (i) => g.perks.choose(+i);
+g.hud.on.reroll = () => g.perks.reroll();
 g.hud.showTitle();
 
 // --- Input ---
@@ -135,6 +139,9 @@ addEventListener('keydown', (e) => {
     else if (e.code === 'Escape' || e.code === 'KeyP') g.pause();
     else if (/^Digit[1-7]$/.test(e.code)) g.select(ATTACKS[+e.code.slice(5) - 1].id);
     else g.skills.use(e.code);
+  } else if (g.state === 'draft') {
+    if (/^(Digit|Numpad)[1-3]$/.test(e.code)) g.perks.choose(+e.code.slice(-1) - 1);
+    else if (e.code === 'KeyR') g.perks.reroll();
   } else if (g.state === 'tree' || g.state === 'paused') {
     if (['Tab', 'Escape', 'KeyP'].includes(e.code)) g.hud.on.resume();
   }
@@ -154,7 +161,8 @@ canvas.addEventListener('mousedown', (e) => {
   g.input.mouse[e.button] = true;
 });
 addEventListener('mouseup', (e) => (g.input.mouse[e.button] = false));
-addEventListener('contextmenu', (e) => e.preventDefault());
+// Right click is an attack, except on the Performance Review image, which people need to be able to save.
+addEventListener('contextmenu', (e) => e.target.id !== 'rv-img' && e.preventDefault());
 addEventListener('wheel', (e) => (g.camDist = Math.max(10, Math.min(30, g.camDist + e.deltaY * 0.01))), { passive: true });
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -216,19 +224,24 @@ function update(dt) {
 
   g.combat.update(dt, edt);
   g.economy.update(dt);
+  g.perks.update(dt);
 
   // World interactions: coffee, the hidden PTO, zone signs
   const p = g.player;
   for (const c of g.world.coffee) {
-    if (c.cd > 0) {
+    if (g.perks.has('handcuffs')) {
+      if (p.burnout > 5 && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 2.6) p.tellOnce('handcuffs', 'Coffee is not included in your retention package.');
+    } else if (c.cd > 0) {
       c.cd -= dt;
       if (c.cd <= 0) c.light.material.emissive.setHex(0x00ff66);
     } else if (p.burnout > 5 && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 2.6) {
-      c.cd = 25;
+      const quad = g.perks.has('espresso');
+      c.cd = quad ? 12 : 25;
       c.light.material.emissive.setHex(0x661111);
-      p.burnout = Math.max(0, p.burnout - 45);
+      p.heal(quad ? 100 : 45);
+      if (quad) g.combat.blast(p.pos, 9, 45, 0xc08552);
       g.hud.toast(pick(Q.coffee));
-      g.hud.float(p.pos, '-45 Burnout', 'good');
+      g.hud.float(p.pos, quad ? 'Burnout cleared' : '-45 Burnout', 'good');
       g.audio.sfx('coffee');
     }
   }

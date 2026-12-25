@@ -22,6 +22,9 @@ export class Player {
     this.dashDir = new THREE.Vector3();
     this.animT = 0;
     this.told = {};
+    this.blame = {}; // Burnout caused, by stakeholder
+    this.lastHitBy = null;
+    this.stillT = 0;
 
     const h = makeHumanoid({ shirt: 0x2f6fed, pants: 0x2b2f3a, skin: 0xf1c27d, hair: 0x3b2a1a });
     this.group = h.group;
@@ -42,7 +45,8 @@ export class Player {
   }
 
   // Take Burnout damage, with an optional status effect.
-  hurt(dmg, effect) {
+  // `src` is the name of whoever did it, for the Performance Review.
+  hurt(dmg, effect, src = 'Unclear Requirements') {
     if (this.g.state !== 'play') return;
     if (this.shieldT > 0) {
       this.g.combat.ring(this.pos, 1.8, 0x4cc9f0, 0.25);
@@ -50,11 +54,14 @@ export class Player {
     }
     if (this.dashT > 0 || this.hitCd > 0) return;
     this.hitCd = 0.5; // brief grace period so a crowd cannot stack hits
+    dmg *= this.g.perks.hurtMult();
     this.burnout += dmg;
+    this.blame[src] = (this.blame[src] || 0) + dmg;
+    this.lastHitBy = src;
     this.sinceHit = 0;
     this.g.shake = Math.max(this.g.shake, 0.25);
     this.g.audio.sfx('hurt');
-    if (effect === 'slow') {
+    if (effect === 'slow' && !this.g.perks.has('walking')) {
       this.slowT = 3;
       this.tellOnce('slow', Q.slow);
     } else if (effect === 'stun') {
@@ -62,9 +69,14 @@ export class Player {
       this.tellOnce('stun', Q.stun);
     }
     if (this.burnout >= 100) {
+      if (this.g.perks.saveFromBurnout()) return;
       this.burnout = 100;
       this.g.end('burnout');
     }
+  }
+
+  heal(n) {
+    this.burnout = Math.max(0, this.burnout - n);
   }
 
   tellOnce(key, msg) {
@@ -142,7 +154,8 @@ export class Player {
   // "Hard No": lunges at the nearest stakeholder, then shoves everything in front of you.
   melee() {
     if (this.meleeCd > 0) return;
-    this.meleeCd = 0.4;
+    const perks = this.g.perks;
+    this.meleeCd = 0.4 * perks.attackSpeed();
     const t = this.pickTarget(9);
     if (t) {
       this.faceTo(t.pos);
@@ -151,20 +164,27 @@ export class Player {
       this.pos.addScaledVector(this.facing, step);
       resolveCircle(this.pos, this.radius, this.g.world.colliders);
     }
-    this.g.combat.melee(this.pos, this.facing, 3.4, 0.3, 22, 10);
+    const big = perks.has('hardstop');
+    const hits = this.g.combat.melee(this.pos, this.facing, big ? 5.1 : 3.4, 0.3, perks.attackDmg(big ? 30 : 22), 10);
+    if (hits && perks.has('boundaries')) this.heal(2 * hits);
     this.parts.armR.rotation.x = -2.2;
   }
 
   // "Reply-All": sends an email at the nearest stakeholder it can see.
   shot() {
     if (this.shotCd > 0) return;
-    this.shotCd = 0.55;
+    const perks = this.g.perks;
+    this.shotCd = 0.55 * perks.attackSpeed();
     const t = this.pickTarget(26);
     if (t) this.faceTo(t.pos);
-    this.g.combat.shoot({
-      x: this.pos.x + this.facing.x * 0.8, z: this.pos.z + this.facing.z * 0.8, dir: this.facing,
-      speed: 26, dmg: 14, friendly: true, color: 0xffffff, size: 0.5, splash: 2.4, life: 1.6, mail: true,
-    });
+    const dmg = perks.attackDmg(14);
+    for (const a of perks.has('cc') ? [0, -0.24, 0.24] : [0]) {
+      const c = Math.cos(a), s = Math.sin(a), f = this.facing;
+      this.g.combat.shoot({
+        x: this.pos.x + f.x * 0.8, z: this.pos.z + f.z * 0.8, dir: { x: f.x * c - f.z * s, z: f.x * s + f.z * c },
+        speed: 26, dmg, friendly: true, color: 0xffffff, size: 0.5, splash: 2.4, life: 1.6, mail: true, bounce: perks.has('storm') ? 2 : 0,
+      });
+    }
     this.g.audio.sfx('shoot');
   }
 
@@ -191,9 +211,11 @@ export class Player {
     this.dashT -= dt;
     this.hitCd -= dt;
     this.sinceHit += dt;
-    if (this.sinceHit > 5) this.burnout = Math.max(0, this.burnout - 4 * dt);
+    if (this.sinceHit > 5 && !g.perks.has('hustle')) this.burnout = Math.max(0, this.burnout - 4 * dt);
 
     const m = this.moveDir();
+    this.stillT = m.lengthSq() > 0 || this.dashT > 0 ? 0 : this.stillT + dt;
+    if (this.stillT > 0.5 && g.perks.has('quiet')) this.heal(5 * dt);
 
     // Facing: the mouse on desktop; on a phone, the nearest stakeholder, else the way you are walking.
     if (this.stunT <= 0) {
@@ -214,7 +236,7 @@ export class Player {
       this.pos.addScaledVector(this.dashDir, 30 * dt);
       moving = true;
     } else if (this.stunT <= 0 && m.lengthSq() > 0) {
-      this.pos.addScaledVector(m, 9 * (this.slowT > 0 ? 0.5 : 1) * dt);
+      this.pos.addScaledVector(m, 9 * g.perks.moveSpeed() * (this.slowT > 0 ? 0.5 : 1) * dt);
       moving = true;
     }
     resolveCircle(this.pos, this.radius, g.world.colliders);

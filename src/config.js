@@ -5,3 +5,6 @@ export const SUPABASE = {
   url: 'https://jyaezwnyjvryfhsvrsck.supabase.co',
   anonKey: 'sb_publishable_IDdlY_lQw3N9DPl3z8z5Pw_1YsrvG8i',
 };
+
+// Where shared Performance Reviews send people.
+export const GAME_URL = 'https://atinvmittra.github.io/shareholder-value/';

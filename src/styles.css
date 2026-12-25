@@ -346,3 +346,101 @@ body.touch #pausefx span { bottom: 40px; }
 .skill.flash { animation: skillflash 1.2s ease-out 2; }
 @keyframes skillflash { 0%, 100% { box-shadow: 0 0 0 0 rgba(61,220,132,0); } 40% { box-shadow: 0 0 0 6px rgba(61,220,132,.55); background: rgba(61,220,132,.25); } }
 #card .gain { display: inline-block; margin-top: 10px; padding: 5px 16px; border-radius: 999px; background: #ffd166; color: #10131b; font: 800 14px system-ui, sans-serif; letter-spacing: .06em; }
+
+/* ---------- Promotion draft ---------- */
+#screen { touch-action: pan-y; }
+.draft { --common: #4cc9f0; }
+.sheet:has(.draft) { width: min(940px, 100%); }
+.d-kick { font-size: 13px; font-weight: 800; letter-spacing: .3em; color: #ffd166; }
+.draft h1 { margin-bottom: 2px; }
+.draft .tag { margin: 0 0 14px; }
+.draft h2 { margin: 0 0 12px; font-size: 18px; }
+.d-note { margin: 0; padding: 9px; font-size: 13px; opacity: .6; }
+.hand { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+.perk { --c: #4cc9f0; position: relative; display: flex; flex-direction: column; align-items: center; padding: 14px 14px 16px; text-align: center;
+  color: #fff; font: 400 15px/1.35 system-ui, sans-serif; background: #151b2b; border: 2px solid var(--c); border-radius: 14px; cursor: pointer;
+  touch-action: manipulation; animation: deal .34s cubic-bezier(.2, 1.3, .4, 1) calc(var(--i) * 70ms) both; transition: transform .12s, background .12s; }
+.perk.rare { --c: #b388ff; }
+.perk.legendary { --c: #ffd166; background: #2b2412; }
+.perk.cursed { --c: #ff5d5d; background: #2a141b; }
+.perk:hover, .perk:focus-visible { transform: translateY(-5px); background: #1f2840; outline: none; box-shadow: 0 0 0 3px var(--c); }
+.perk.legendary:hover { background: #3b3118; }
+.perk.cursed:hover { background: #3b1a24; }
+.perk > i { font-style: normal; font-size: 52px; line-height: 1.3; }
+.p-rar { font-size: 11px; font-weight: 800; letter-spacing: .06em; color: var(--c); }
+.p-body { display: flex; flex-direction: column; align-items: center; gap: 5px; flex: 1; width: 100%; }
+.p-body b { font-size: 20px; line-height: 1.15; }
+.p-catch { color: #ff9a9a; font-weight: 700; }
+.p-quip { margin-top: auto; padding-top: 8px; font-size: 13px; font-style: italic; opacity: .65; }
+.perk kbd { margin-top: 10px; padding: 4px 0; min-width: 34px; font-size: 14px; }
+@keyframes deal { from { opacity: 0; transform: translateY(34px) rotate(2deg); } }
+@media (max-width: 640px) and (orientation: portrait) {
+  .hand { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .perk { display: grid; grid-template-columns: 58px minmax(0, 1fr); column-gap: 10px; align-items: center; text-align: left; padding: 10px 14px 12px 10px; }
+  .perk > i { grid-row: 1 / 3; font-size: 40px; text-align: center; }
+  .p-rar { grid-column: 2; grid-row: 1; }
+  .p-body { grid-column: 2; grid-row: 2; align-items: flex-start; gap: 3px; }
+  .p-body b { font-size: 18px; }
+  .p-quip { padding-top: 2px; }
+}
+@media (max-height: 520px) {
+  .d-kick { font-size: 10px; }
+  .draft .tag { display: none; }
+  .draft h1 { font-size: 20px; }
+  .draft h2 { font-size: 13px; margin-bottom: 6px; }
+  .hand { gap: 8px; margin-bottom: 8px; }
+  .perk { padding: 6px 8px 8px; font-size: 13px; line-height: 1.25; }
+  .perk > i { font-size: 28px; }
+  .p-body { gap: 2px; }
+  .p-body b { font-size: 15px; }
+  .p-quip { display: none; }
+  .perk kbd { display: none; }
+}
+
+/* Perks you own: a strip under your stats, and spelled out on the pause screen. */
+#h-perks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+#h-perks:empty { display: none; }
+#h-perks i { pointer-events: auto; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 17px;
+  background: rgba(255,255,255,.08); border-radius: 6px; border-bottom: 2px solid #4cc9f0; }
+#h-perks i.rare { border-color: #b388ff; }
+#h-perks i.legendary { border-color: #ffd166; }
+#h-perks i.cursed { border-color: #ff5d5d; }
+#h-perks i.used { opacity: .3; }
+@media (max-width: 760px), (max-height: 520px) {
+  #h-perks { gap: 0; margin-top: 3px; flex-wrap: nowrap; }
+  #h-perks i { width: 14px; height: 15px; font-size: 11px; background: none; border: 0; border-radius: 0; }
+}
+.perklist { display: grid; gap: 6px; max-width: 520px; margin: 14px auto 6px; text-align: left; font-size: 14px; line-height: 1.35; }
+.perklist > div { display: flex; gap: 10px; align-items: center; }
+.perklist i { font-style: normal; font-size: 22px; width: 30px; text-align: center; flex: none; }
+.perklist b { color: #ffd166; }
+.perklist em { color: #ff9a9a; font-style: normal; }
+
+/* ---------- Performance Review ---------- */
+.sheet.wide { width: min(980px, 100%); }
+.end { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 6px 32px; align-items: center; }
+.end-head { grid-column: 1 / -1; }
+.end-head h1 { font-size: clamp(26px, 4.6vw, 40px); margin-bottom: 0; }
+.end-head .tag { margin: 4px 0 6px; }
+#rv-img { display: block; margin: 0 auto; width: auto; max-width: 100%; height: min(525px, calc(100vh - 290px)); min-height: 300px; border-radius: 6px; pointer-events: auto;
+  box-shadow: 0 14px 40px rgba(0,0,0,.55); -webkit-touch-callout: default; user-select: auto; -webkit-user-select: auto; animation: rvin .55s cubic-bezier(.2, 1.3, .4, 1) both; }
+@keyframes rvin { from { opacity: 0; transform: translateY(40px) rotate(-4deg); } }
+.rv-btns { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; }
+.rv-btns .btn { font-size: 16px; padding: 12px 24px; }
+.rv-btns .link { margin-top: 12px; }
+@media (max-width: 760px) and (orientation: portrait) {
+  .end { grid-template-columns: minmax(0, 1fr); }
+  #rv-img { height: auto; width: min(100%, 340px); min-height: 0; }
+}
+@media (max-height: 520px) {
+  .end { grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 4px 18px; align-items: start; }
+  .end-head h1 { font-size: 20px; }
+  .end-head .tag { font-size: 12px; margin: 0 0 4px; }
+  #rv-img { height: auto; width: 230px; min-height: 0; }
+  .rv-btns .btn { font-size: 14px; padding: 9px 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .perk, #rv-img { animation: none; } }
+
+/* Drafts and the end screen fill small screens, so the HUD must not show through behind them. */
+#ui:has(#screen.show .draft) #hud, #ui:has(#screen.show .end) #hud { visibility: hidden; }
+.rv-btns .link { white-space: nowrap; }

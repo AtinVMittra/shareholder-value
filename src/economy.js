@@ -18,6 +18,9 @@ export class Economy {
     this.kills = 0;
     this.timeLeft = QUARTER_SECONDS;
     this.history = [0];
+    this.log = [0]; // the whole run at a coarser scale, for the Performance Review chart
+    this.logT = 0;
+    this.logStep = 1;
     this.histT = 0;
     this.tickets = [];
     this.ticketGeo = new THREE.BoxGeometry(0.7, 0.9, 0.06);
@@ -64,8 +67,13 @@ export class Economy {
     this.rank++;
     this.points++;
     const r = RANKS[this.rank];
-    g.hud.titleCard('PROMOTED', r.title, r.blurb, g.touch ? '+1 SKILL POINT · tap the star' : '+1 SKILL POINT · press Tab');
     g.audio.sfx('promo');
+    g.hud.float(g.player.pos, 'PROMOTED!', 'good');
+    // Pick a perk first, then the title card reminds you about the skill point.
+    g.perks.offer({
+      kicker: 'PROMOTED', title: r.title, sub: r.blurb,
+      after: () => g.hud.titleCard('PROMOTED', r.title, r.blurb, g.touch ? '+1 SKILL POINT · tap the star' : '+1 SKILL POINT · press Tab'),
+    });
     for (const name of g.world.unlock(this.rank)) g.hud.toast(`Badge access granted: ${name}`);
     if (this.rank === 1) g.spawn('reorg', 15, -20);
     if (this.rank === 3) g.spawn('legacy', 45, 22);
@@ -83,9 +91,10 @@ export class Economy {
     this.tickets.splice(i, 1);
     this.backlog--;
     this.closed++;
-    this.addSV(2 * this.mult(), t.mesh.position);
+    this.addSV(2 * this.mult() * g.perks.ticketMult(), t.mesh.position);
+    if (g.perks.has('dopamine')) g.player.heal(5);
     // The joke: finishing work creates more work.
-    const n = Math.random() < 0.5 ? 1 : 2;
+    const n = (Math.random() < 0.5 ? 1 : 2) + (g.perks.has('scope') ? 2 : 0);
     this.addBacklog(n);
     g.hud.float(g.player.pos, `+${n} follow-up${n > 1 ? 's' : ''}`, 'bad');
     if (this.closed === 1 || Math.random() < 0.2) g.hud.toast(pick(Q.ticketClosed));
@@ -107,13 +116,31 @@ export class Economy {
       this.history.push(this.sv);
       if (this.history.length > 90) this.history.shift();
     }
+    this.logT += dt;
+    if (this.logT >= this.logStep) {
+      this.logT = 0;
+      this.log.push(this.sv);
+      // Long run: keep every other point and sample half as often from here on.
+      if (this.log.length > 240) {
+        this.log = this.log.filter((_, i) => i % 2 === 0);
+        this.logStep *= 2;
+      }
+    }
     if (this.tickets.length < Math.min(this.backlog, MAX_TICKET_MESHES)) this.spawnTicket();
     for (let i = this.tickets.length - 1; i >= 0; i--) {
       const t = this.tickets[i];
       t.t += dt;
       t.mesh.rotation.y = t.t * 2;
       t.mesh.position.y = 1.1 + Math.sin(t.t * 3) * 0.15;
-      if (Math.hypot(p.x - t.x, p.z - t.z) < 1.5) this.closeTicket(i);
+      const d = Math.hypot(p.x - t.x, p.z - t.z);
+      if (d < 8 && d > 0.1 && g.perks.has('automation')) {
+        const step = Math.min(d, 15 * dt);
+        t.x += ((p.x - t.x) / d) * step;
+        t.z += ((p.z - t.z) / d) * step;
+        t.mesh.position.x = t.x;
+        t.mesh.position.z = t.z;
+      }
+      if (d < 1.5) this.closeTicket(i);
     }
   }
 }

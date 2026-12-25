@@ -4,6 +4,8 @@ import { zoneAt } from './world/office.js';
 import { RANKS, ENDINGS } from './data/quips.js';
 import { SKILLS, ATTACKS } from './skills.js';
 import { submitScore, cleanName, savedName, MAX_NAME } from './leaderboard.js';
+import { RARITY } from './data/perks.js';
+import { ReviewCard, reviewText } from './review.js';
 
 const v = new THREE.Vector3();
 const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -17,6 +19,9 @@ export class Hud {
       begin: () => this.showHow(0, 'start'), // the tutorial runs on every Clock In and cannot be skipped
       howopen: () => this.showHow(0, this.g.state === 'paused' ? 'pause' : 'title'),
       how: (arg) => this.howAction(arg),
+      share: () => this.shareMsg(this.review.share(this.g.touch)),
+      copytext: () => this.shareMsg(this.review.copyText()),
+      saveimg: () => this.shareMsg(this.review.save()),
     };
     this.bubbles = [];
     this.floats = [];
@@ -30,6 +35,7 @@ export class Hud {
           <canvas id="h-chart" width="220" height="56"></canvas>
           <div class="bar thin"><div id="h-promo"></div></div>
           <div class="small" id="h-next"></div>
+          <div id="h-perks"></div>
         </div>
         <div class="panel tc">
           <div class="timer" id="h-timer"></div>
@@ -169,13 +175,13 @@ export class Hud {
       const id = el.dataset.id;
       el.classList.toggle('fresh', !!this.fresh && this.fresh.id === id);
       let k;
-      if (id === 'melee') k = p.meleeCd / 0.4;
-      else if (id === 'shot') k = p.shotCd / 0.55;
+      if (id === 'melee') k = p.meleeCd / (0.4 * g.perks.attackSpeed());
+      else if (id === 'shot') k = p.shotCd / (0.55 * g.perks.attackSpeed());
       else {
         const locked = !g.skills.unlocked.has(id);
         el.classList.toggle('locked', locked);
         el.classList.toggle('avail', locked && eco.points > 0); // can be unlocked right now
-        k = g.skills.cds[id] / SKILLS.find((s) => s.id === id).cd;
+        k = g.skills.cds[id] / g.perks.cooldown(SKILLS.find((s) => s.id === id).cd);
       }
       el.classList.toggle('sel', id === g.sel);
       el.firstChild.style.height = `${Math.max(0, Math.min(1, k)) * 100}%`;
@@ -256,8 +262,8 @@ export class Hud {
   }
 
   // --- Full-screen menus ---
-  show(html) {
-    this.screen.innerHTML = `<div class="sheet">${html}</div>`;
+  show(html, cls = '') {
+    this.screen.innerHTML = `<div class="sheet ${cls}">${html}</div>`;
     this.screen.classList.add('show');
     this.screen.querySelectorAll('[data-act]').forEach((b) => {
       b.onclick = () => this.on[b.dataset.act]?.(b.dataset.arg);
@@ -282,8 +288,42 @@ export class Hud {
   showPause() {
     this.kind = 'pause';
     this.show(`<h1>OUT TO LUNCH</h1><p class="tag">The backlog will still be here when you get back.</p>
+      ${this.perkList()}
       <button class="btn" data-act="resume">Back to Work</button>
       <div><button class="link" data-act="howopen">How to play</button></div>`);
+  }
+
+  // --- Perks ---
+  showPerks(owned) {
+    this.el('h-perks').innerHTML = owned
+      .map((p) => `<i class="${p.rarity}${p.id === 'parachute' && this.g.perks.parachuteUsed ? ' used' : ''}" title="${esc(p.name)}: ${esc(p.desc)}">${p.icon}</i>`)
+      .join('');
+  }
+
+  // Your perks, spelled out on the pause screen.
+  perkList() {
+    const owned = this.g.perks.owned;
+    if (!owned.length) return '';
+    return `<div class="perklist">${owned.map((p) => `<div><i>${p.icon}</i><span><b>${p.name}</b> ${p.desc}${p.catch ? ` <em>${p.catch}</em>` : ''}</span></div>`).join('')}</div>`;
+  }
+
+  showDraft(d, hand, rerolls) {
+    this.kind = 'draft';
+    const cards = hand.map((p, i) => `<button type="button" class="perk ${p.rarity}" data-act="perk" data-arg="${i}" style="--i:${i}">
+        <span class="p-rar">${RARITY[p.rarity].label}</span>
+        <i>${p.icon}</i>
+        <span class="p-body"><b>${p.name}</b><span class="p-desc">${p.desc}</span>${p.catch ? `<span class="p-catch">${p.catch}</span>` : ''}<span class="p-quip">${p.quip}</span></span>
+        ${this.g.touch ? '' : `<kbd>${i + 1}</kbd>`}
+      </button>`).join('');
+    this.show(`<div class="draft">
+      <div class="d-kick">${d.kicker}</div>
+      <h1>${d.title}</h1>
+      <p class="tag">${d.sub}</p>
+      <h2>Choose one perk for this run</h2>
+      <div class="hand">${cards}</div>
+      ${rerolls > 0 ? `<button class="btn ghost small" data-act="reroll">Negotiate: new options (${rerolls} left)${this.g.touch ? '' : ' · R'}</button>` : '<p class="d-note">Negotiations are closed.</p>'}
+    </div>`);
+    this.screen.scrollTop = 0;
   }
 
   // The Enter key follows the main button on the title and tutorial screens.
@@ -378,16 +418,12 @@ export class Hud {
     const eco = this.g.economy, e = ENDINGS[kind], won = kind === 'win';
     const sc = eco.score(won);
     this.score = { ...sc, won };
+    this.review = new ReviewCard(this.g, kind);
     const parts = [`${fmtSV(eco.sv)} Shareholder Value`];
     if (won) parts.push(`+${sc.win} win bonus`, `+${sc.time} speed bonus`);
-    this.show(`<h1 class="${won ? 'win' : 'lose'}">${e.title}</h1><p class="tag">${e.sub}</p>
-      <div class="scorebox"><small>Your score</small><b>${fmtNum(sc.total)}</b><span>${parts.join(' · ')}</span></div>
-      <div class="stats">
-        <div><b>${RANKS[eco.rank].title}</b>Final title</div>
-        <div><b>${eco.kills}</b>Stakeholders managed</div>
-        <div><b>${eco.closed}</b>Tickets closed</div>
-        <div><b>${eco.backlog}</b>Tickets still open</div>
-      </div>
+    this.show(`<div class="end"><div class="end-head"><h1 class="${won ? 'win' : 'lose'}">${e.title}</h1><p class="tag">${e.sub}</p></div>
+      <div class="end-card">${this.reviewHtml(savedName())}</div>
+      <div class="end-side"><div class="scorebox"><small>Your score</small><b>${fmtNum(sc.total)}</b><span>${parts.join(' · ')}</span></div>
       <form id="lb-form" class="lb-form" autocomplete="off">
         <label for="lb-name">Enter your name to see where you rank</label>
         <div class="lb-entry">
@@ -396,17 +432,43 @@ export class Hud {
         </div>
         <div class="lb-msg" id="lb-msg"></div>
       </form>
-      <div><button class="link" data-act="restart">${won ? 'Start next quarter without submitting' : 'Reapply without submitting'}</button></div>`);
+      <div><button class="link" data-act="restart">${won ? 'Start next quarter without submitting' : 'Reapply without submitting'}</button></div></div></div>`, 'wide');
     const input = this.el('lb-name');
-    if (!this.g.touch) input.focus();
+    if (!this.g.touch) input.focus({ preventScroll: true });
+    // Put the name on the review as it is typed, without redrawing on every key.
+    input.addEventListener('input', () => {
+      clearTimeout(this.nameTimer);
+      this.nameTimer = setTimeout(() => this.renderReview(input.value), 250);
+    });
     this.el('lb-form').addEventListener('submit', (ev) => {
       ev.preventDefault();
       this.submitScore(input.value);
     });
   }
 
+  // --- Performance Review ---
+  reviewHtml(name) {
+    const share = this.g.touch && navigator.share ? 'Share my review' : 'Copy review image';
+    return `<img id="rv-img" src="${this.review.render(cleanName(name))}" alt="${esc(reviewText(this.review.d))}">
+      <div class="rv-btns"><button class="btn" type="button" data-act="share">${share}</button>
+      <button class="link" type="button" data-act="saveimg">Save image</button><button class="link" type="button" data-act="copytext">Copy text</button></div>
+      <div class="lb-msg" id="rv-msg" role="status"></div>`;
+  }
+
+  renderReview(name) {
+    const img = this.el('rv-img');
+    if (img) img.src = this.review.render(cleanName(name));
+  }
+
+  async shareMsg(result) {
+    const text = await result;
+    const el = this.el('rv-msg');
+    if (el) el.textContent = text;
+  }
+
   async submitScore(name) {
     if (this.submitting) return;
+    clearTimeout(this.nameTimer);
     const msg = this.el('lb-msg'), btn = this.el('lb-form').querySelector('button');
     if (!cleanName(name)) {
       msg.textContent = 'Type a name first.';
@@ -440,11 +502,13 @@ export class Hud {
       ? 'Could not reach the global board, so this score was saved on this device only.'
       : res.source === 'local' ? 'Scores are saved on this device.' : '';
     const flair = res.rank === 1 ? '<div class="lb-flair">Number one. Expect a meeting about it.</div>' : '';
-    this.show(`<h1>LEADERBOARD</h1>
-      <p class="rankline">You ranked <b>#${fmtNum(res.rank)}</b> of ${fmtNum(res.total)} ${where}</p>${flair}
+    this.show(`<div class="end"><div class="end-head"><h1>LEADERBOARD</h1></div>
+      <div class="end-card">${this.reviewHtml(entry.name)}</div>
+      <div class="end-side"><p class="rankline">You ranked <b>#${fmtNum(res.rank)}</b> of ${fmtNum(res.total)} ${where}</p>${flair}
       <div class="board">${rows}${mine}</div>
       ${note ? `<p class="lb-note">${note}</p>` : ''}
-      <button class="btn" data-act="restart">${won ? 'Start Next Quarter' : 'Reapply'}</button>`);
+      <button class="btn" data-act="restart">${won ? 'Start Next Quarter' : 'Reapply'}</button></div></div>`, 'wide');
+    this.screen.scrollTop = 0;
   }
 
   // ---- Skill unlocked: a big celebration over whatever screen is up ----

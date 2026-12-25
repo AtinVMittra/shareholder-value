@@ -12,7 +12,7 @@ export class Enemy {
     this.cfg = cfg;
     this.pos = new THREE.Vector3(x, 0, z);
     this.dir = new THREE.Vector3(0, 0, 1);
-    this.hp = this.maxHp = cfg.hp;
+    this.hp = this.maxHp = cfg.hp * g.perks.enemyHp();
     this.radius = cfg.radius || 0.6;
     this.speed = cfg.speed;
     const built = cfg.build ? cfg.build() : makeHumanoid(cfg.look ? cfg.look() : {});
@@ -90,12 +90,13 @@ export class Enemy {
     const g = this.g;
     g.scene.remove(this.group);
     for (const m of this.mats) m.dispose();
-    const v = this.cfg.value * (this.cfg.boss ? 1 : g.economy.mult()) * (this.ally ? 0.5 : 1);
+    const v = this.cfg.value * (this.cfg.boss ? 1 : g.economy.mult() * g.perks.killMult()) * (this.ally ? 0.5 : 1);
     if (v > 0) g.economy.addSV(v, this.pos);
     g.economy.kills++;
     g.combat.ring(this.pos, 2.6, 0xffd166, 0.35);
     g.audio.sfx('kill');
     this.cfg.onDeath?.(this, g);
+    g.perks.onKill(this);
   }
 
   update(dt) {
@@ -121,9 +122,15 @@ export class Enemy {
       }
       let best = 1e9;
       for (const e of g.enemies) {
-        if (e === this || e.ally || e.dead) continue;
+        if (e === this || e.ally || e.dead || !e.awake) continue;
+        // Permanent allies stay near you instead of wandering off across the map.
+        if (cfg.permanent && e.pos.distanceTo(p.pos) > 18) continue;
         const d = e.pos.distanceToSquared(pos);
         if (d < best) { best = d; target = e; }
+      }
+      if (cfg.permanent && pos.distanceTo(p.pos) > 30) {
+        const pt = g.world.randomFreePointNear(p.pos);
+        pos.set(pt.x, 0, pt.z);
       }
       tpos = target ? target.pos : p.pos;
     } else if (p.invisT > 0) {
@@ -196,7 +203,7 @@ export class Enemy {
         this.contactCd = cfg.contactCd || 1;
         if (this.ally) target.damage(18, this.dir, 6);
         else {
-          p.hurt(cfg.contact);
+          p.hurt(cfg.contact, null, cfg.name);
           cfg.onContact?.(this, g);
         }
       }

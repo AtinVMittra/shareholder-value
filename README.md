@@ -40,6 +40,18 @@ Every time you press Clock In, a four-step tutorial (move, fire, skills, burnout
 A skill fires once and then your selection returns to your last basic attack. The game works in portrait,
 but landscape is better. Add `?touch` to the URL to force the phone layout on a desktop browser.
 
+## Promotion perks
+
+Every promotion, and each mini-boss you beat, offers 3 random perks. Pick one with a click, a tap or the 1 to 3 keys.
+You can ask for new options once per run (R, or the button). Red perks are strong but come with a catch.
+Perks last for the run and are separate from skill points. Stakeholders get tougher with each perk you hold.
+
+## Performance Review
+
+Every run ends with a shareable review: your title, Shareholder Value, who burned you out, your perks and a manager comment.
+On a phone the button opens the share sheet. On a computer it copies the image. The link on it is `GAME_URL` in
+`src/config.js`, and link previews use `public/og.png` and the tags in `index.html`.
+
 ## Run it locally
 
 ```bash
@@ -61,6 +73,8 @@ To build it yourself, run `npm run build`. This writes a static site to `dist/` 
 - `src/data/quips.js`: every joke, rank title and ending. Edit this to change the writing.
 - `src/enemies/types.js` and `src/enemies/boss.js`: stakeholder stats and behaviour.
 - `src/skills.js`: the five unlockable skills.
+- `src/data/perks.js` and `src/perks.js`: the perks' text and odds, and what they do.
+- `src/data/feedback.js` and `src/review.js`: the Performance Review's writing and drawing.
 - `src/economy.js`: Shareholder Value, promotions, the backlog and the quarter timer.
 - `src/world/office.js`: the floor plan and furniture.
 

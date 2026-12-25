@@ -26,7 +26,7 @@ export const TYPES = {
     tick(e, g, dt, dist) {
       if (e.cd <= 0 && dist < 20) {
         e.cd = 2.4;
-        g.combat.shoot({ x: e.pos.x, z: e.pos.z, dir: e.dir, speed: 13, dmg: 7, friendly: false, effect: 'slow', color: pick(TOOL_COLORS), size: 0.55 });
+        g.combat.shoot({ x: e.pos.x, z: e.pos.z, dir: e.dir, speed: 13, dmg: 7, friendly: false, effect: 'slow', src: 'Tool Evangelist', color: pick(TOOL_COLORS), size: 0.55 });
         g.audio.sfx('throw');
       }
     },
@@ -61,6 +61,11 @@ export const TYPES = {
     name: 'AI Agent', hp: 20, speed: 8.4, contact: 5, value: 0, radius: 0.45, quips: Q.aibot, height: 2.2,
     look: () => ({ shirt: 0xcfd8dc, pants: 0x90a4ae, skin: 0x80deea, hair: 0x00bcd4, scale: 0.7 }),
   },
+  // Your Own Intern: always an ally, never spawned by the Spawner.
+  intern: {
+    name: 'Your Intern', permanent: true, hp: 100, speed: 7.4, value: 0, height: 2.5,
+    look: () => ({ shirt: 0x80ed99, pants: 0x3d405b, skin: pick(SKINS), hair: pick(HAIRS), scale: 0.85, prop: { w: 0.35, h: 0.45, d: 0.05, color: 0xffd60a } }),
+  },
 };
 
 // Keeps the floor supplied with stakeholders. A bigger backlog means faster spawns.
@@ -74,12 +79,13 @@ export class Spawner {
     const g = this.g, eco = g.economy;
     this.t -= dt;
     if (this.t > 0) return;
-    this.t = Math.max(1.2, 4.5 - eco.backlog * 0.1 - eco.rank * 0.3);
+    const crowded = g.perks.has('openoffice');
+    this.t = Math.max(1.2, 4.5 - eco.backlog * 0.1 - eco.rank * 0.3) * (crowded ? 0.6 : 1);
     const zn = zoneAt(g.player.pos.x, g.player.pos.z);
     if (zn.id === 'exec') return; // the boss brings his own people
     let alive = 0;
     for (const e of g.enemies) if (!e.cfg.boss && !e.ally) alive++;
-    const cap = Math.min(16, 5 + eco.rank * 2 + Math.floor(eco.backlog / 6));
+    const cap = Math.min(16, 5 + eco.rank * 2 + Math.floor(eco.backlog / 6)) + (crowded ? 5 : 0);
     if (alive >= cap) return;
     const pool = ['quickask', 'quickask'];
     if (eco.rank >= 1) pool.push('evangelist', 'magnet');

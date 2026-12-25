@@ -7,7 +7,7 @@ function ringShot(e, g, n, speed, dmg, color) {
   e.spin = (e.spin || 0) + 0.35;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + e.spin;
-    g.combat.shoot({ x: e.pos.x, z: e.pos.z, dir: { x: Math.cos(a), z: Math.sin(a) }, speed, dmg, friendly: false, color, size: 0.5, life: 4 });
+    g.combat.shoot({ x: e.pos.x, z: e.pos.z, dir: { x: Math.cos(a), z: Math.sin(a) }, speed, dmg, friendly: false, src: e.cfg.name, color, size: 0.5, life: 4 });
   }
   g.audio.sfx('throw');
 }
@@ -36,7 +36,10 @@ export const BOSSES = {
       g.audio.sfx('boss');
       g.shake = 0.5;
     },
-    onDeath(e, g) { g.hud.toast('The Reorg Consultant has been restructured. Synergies realized.'); },
+    onDeath(e, g) {
+      g.hud.toast('The Reorg Consultant has been restructured. Synergies realized.');
+      g.perks.offer({ kicker: 'CONSULTANT RESTRUCTURED', title: 'Their Benefits Are Yours', sub: 'Billed at $900 an hour. Yours for free.' });
+    },
   },
 
   legacy: {
@@ -71,7 +74,10 @@ export const BOSSES = {
         e.say('ALERT: YOU ARE NOW ON CALL.', 2.4);
       }
     },
-    onDeath(e, g) { g.hud.toast('Legacy System decommissioned. Three teams just lost their only dependency.'); },
+    onDeath(e, g) {
+      g.hud.toast('Legacy System decommissioned. Three teams just lost their only dependency.');
+      g.perks.offer({ kicker: 'LEGACY SYSTEM DECOMMISSIONED', title: 'Salvaged Parts', sub: 'Something in there was load-bearing.' });
+    },
   },
 
   cvo: {
@@ -93,7 +99,7 @@ export const BOSSES = {
       if (ph === 1) {
         if (e.cd <= 0) {
           e.cd = 1.8;
-          g.combat.shoot({ x: e.pos.x, z: e.pos.z, dir: e.dir, speed: 15, dmg: 9, friendly: false, color: 0x00e5ff, size: 0.7, life: 3 });
+          g.combat.shoot({ x: e.pos.x, z: e.pos.z, dir: e.dir, speed: 15, dmg: 9, friendly: false, src: e.cfg.name, color: 0x00e5ff, size: 0.7, life: 3 });
           g.audio.sfx('throw');
         }
         if (e.cd2 <= 0) {
@@ -115,7 +121,7 @@ export const BOSSES = {
         if (e.slamT > 0) {
           e.slamT -= dt;
           if (e.slamT <= 0 && dist < 7.5) {
-            p.hurt(14);
+            p.hurt(14, null, e.cfg.name);
             g.hud.float(p.pos, 'BADGE SWIPE REQUIRED', 'bad');
           }
         }

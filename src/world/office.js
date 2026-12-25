@@ -275,6 +275,15 @@ export function buildOffice(scene) {
     return { x: (zn.minX + zn.maxX) / 2, z: (zn.minZ + zn.maxZ) / 2 };
   }
 
+  // A clear spot a few steps away from `p` (or `p` itself if it is boxed in).
+  function randomFreePointNear(p) {
+    for (let i = 0; i < 20; i++) {
+      const a = Math.random() * Math.PI * 2, x = p.x + Math.cos(a) * 2.5, z = p.z + Math.sin(a) * 2.5;
+      if (Math.abs(x) < 59 && Math.abs(z) < 39 && !pointBlocked(x, z, colliders, 0.6)) return { x, z };
+    }
+    return { x: p.x, z: p.z };
+  }
+
   // Open every gate the given rank has earned. Returns the names of newly opened zones.
   function unlock(rank) {
     const opened = [];
@@ -289,5 +298,5 @@ export function buildOffice(scene) {
     return opened;
   }
 
-  return { colliders, gates, coffee, pto, leds, randomFreePoint, unlock };
+  return { colliders, gates, coffee, pto, leds, randomFreePoint, randomFreePointNear, unlock };
 }
