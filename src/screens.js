@@ -205,8 +205,8 @@ export class Screens {
   showDraft(d, hand) {
     this.kind = 'draft';
     const cards = hand.map((p, i) => `<button type="button" class="perk" data-act="perk" data-arg="${i}" style="--i:${i}">
-        ${icon(p.icon)}<span class="p-body"><b>${p.name}</b><span class="p-desc">${p.short || p.desc}</span>${p.catch ? `<span class="p-catch">${p.catch}</span>` : ''}</span>
-        ${this.g.touch ? '' : `<kbd>${i + 1}</kbd>`}</button>`).join('');
+        <span class="p-art">${icon(p.icon)}</span><span class="p-body"><b>${p.name}</b><span class="p-desc">${p.short || p.desc}</span>${p.catch ? `<span class="p-catch">${p.catch}</span>` : ''}</span>
+        <span class="p-go">${this.g.touch ? 'Pick' : `Pick (${i + 1})`}</span></button>`).join('');
     this.show(`<div class="draft"><p>${d.kicker}</p><h1>${d.title}</h1><div class="hand">${cards}</div></div>`, 'wide');
   }
 

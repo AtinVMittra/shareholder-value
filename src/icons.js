@@ -1,4 +1,6 @@
-// Every icon in the game: one weight of line, in whatever colour the text around it is.
+import { hasProp, prop } from './props.js';
+
+// Icons. Perks, skills, attacks and jobs are little 3D objects (props.js); these line drawings cover the rest and stand in for them.
 // 48 x 48. Each entry is [lines, solid shapes (optional)].
 const ART = {
   // Attacks and skills
@@ -66,15 +68,11 @@ export function svg(name, size = 48, color = 'currentColor') {
 }
 
 // In the page: <span class="ic">, sized by the font size around it.
-export const icon = (name) => `<span class="ic">${svg(name, '100%')}</span>`;
+export const icon = (name) => {
+  const p = hasProp(name) && prop(name);
+  return `<span class="ic${p ? ' prop' : ''}">${p ? `<img src="${p.url}" alt="" draggable="false">` : svg(name, '100%')}</span>`;
+};
 
-// On the Performance Review: images, loaded up front so the picture can be drawn in one go.
-const images = {};
-export function preloadIcons() {
-  for (const name of Object.keys(ART)) {
-    images[name] = new Image();
-    images[name].src = `data:image/svg+xml,${encodeURIComponent(svg(name, 96, '#ffffff'))}`;
-  }
-}
-export const iconImage = (name) => (images[name]?.complete && images[name].naturalWidth ? images[name] : null);
+// On the Performance Review.
+export const iconImage = (name) => (hasProp(name) && prop(name)?.canvas) || null;
 export const ICONS = Object.keys(ART);

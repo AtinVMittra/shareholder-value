@@ -21,12 +21,11 @@ import { ATTACKS } from './skills.js';
 import { initTouch } from './touch.js';
 import { Fan } from './fan.js';
 import { Career } from './career.js';
-import { preloadIcons } from './icons.js';
+import { warmProps } from './props.js';
 import { normalRun, dailyRun, challengeRun, saveDaily, readChallenge, openDaily } from './run.js';
 
 // Signs and posters are painted once, so give the font a moment to arrive first.
 await Promise.race([document.fonts.load('600 20px "Libre Franklin Variable"').catch(() => {}), new Promise((ok) => setTimeout(ok, 1500))]);
-preloadIcons();
 
 // --- Renderer, scene, lights ---
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -418,3 +417,4 @@ function frame(now) {
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
+setTimeout(() => warmProps(() => g.state !== 'play'), 400);

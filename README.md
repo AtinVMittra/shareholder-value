@@ -97,7 +97,7 @@ To build it yourself, run `npm run build`. This writes a static site to `dist/` 
 - `src/data/feedback.js` and `src/review.js`: the Performance Review's writing and drawing.
 - `src/data/career.js` and `src/career.js`: jobs, hats and goals.
 - `src/data/policies.js` and `src/run.js`: Daily Standup policies, challenge links and shared randomness.
-- `src/screens.js`, `src/hud.js` and `src/styles.css`: the paperwork. `src/icons.js` holds every icon.
+- `src/screens.js`, `src/hud.js` and `src/styles.css`: the paperwork. `src/props.js` builds the 3D objects on perks, skills and buttons; `src/icons.js` holds the few line icons.
 - `src/audio.js`: sound effects and the hold music, all synthesized.
 - `src/fan.js`: the skill fan and its slow motion.
 - `src/economy.js`: Shareholder Value, promotions, the backlog and the quarter timer.

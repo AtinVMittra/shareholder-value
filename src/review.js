@@ -114,7 +114,7 @@ export function drawReview(canvas, d, name, photo) {
   // Every perk you picked, as one row of icons
   d.perks.slice(0, 14).forEach((p, i) => {
     const im = iconImage(p.icon);
-    if (im) c.drawImage(im, M + i * 68, 1192, 48, 48);
+    if (im) c.drawImage(im, M + i * 68, 1182, 64, 64);
   });
   rule(1262);
   text('Can you outperform me?', M, 1312, 600, 28);
