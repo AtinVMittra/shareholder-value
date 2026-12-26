@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { C } from './palette.js';
 import { makeHumanoid, makeHat, animateWalk, resolveCircle, pointBlocked } from './util.js';
 
 // Hard No is for people next to you. Anyone further off is a job for Reply-All.
@@ -29,11 +30,11 @@ export class Player {
     this.stillT = 0;
     this.mailed = false; // has Reply-All been used yet this run?
 
-    const h = makeHumanoid({ pants: 0x2b2f3a, skin: 0xf1c27d, hair: 0x3b2a1a, ...g.run.job.look });
+    const h = makeHumanoid({ hair: 0x3b2a1a, ...g.run.job.look });
     this.group = h.group;
     this.mats = h.mats;
     this.parts = h.parts;
-    // Company lanyard, so you can tell who the hero is
+    // Company lanyard
     const lan = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.05), new THREE.MeshLambertMaterial({ color: 0xffffff }));
     lan.position.set(0.15, 1.3, 0.28);
     this.group.add(lan);
@@ -42,7 +43,7 @@ export class Player {
     this.spinner = hat?.userData.spin;
     this.shield = new THREE.Mesh(
       new THREE.BoxGeometry(1.9, 2.8, 1.9),
-      new THREE.MeshBasicMaterial({ color: 0x4cc9f0, transparent: true, opacity: 0.3, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: C.white, transparent: true, opacity: 0.3, depthWrite: false })
     );
     this.shield.position.y = 1.3;
     this.shield.visible = false;
@@ -55,7 +56,7 @@ export class Player {
   hurt(dmg, effect, src = 'Unclear Requirements') {
     if (this.g.state !== 'play') return;
     if (this.shieldT > 0) {
-      this.g.combat.ring(this.pos, 1.8, 0x4cc9f0, 0.25);
+      this.g.combat.ring(this.pos, 1.8, C.white, 0.25);
       return;
     }
     if (this.dashT > 0 || this.hitCd > 0) return;
@@ -71,10 +72,10 @@ export class Player {
     this.g.hud.jolt();
     if (effect === 'slow' && !this.g.perks.has('walking')) {
       this.slowT = 3;
-      this.tellOnce('slow', 'SLOWED');
+      this.tellOnce('slow', 'Slowed');
     } else if (effect === 'stun') {
       this.stunT = 1.3;
-      this.tellOnce('stun', 'STUCK IN A MEETING');
+      this.tellOnce('stun', 'Stuck in a meeting');
     }
     if (this.burnout >= 100) {
       if (this.g.perks.saveFromBurnout()) return;
@@ -197,7 +198,7 @@ export class Player {
       const c = Math.cos(a), s = Math.sin(a), f = this.facing;
       this.g.combat.shoot({
         x: this.pos.x + f.x * 0.8, z: this.pos.z + f.z * 0.8, dir: { x: f.x * c - f.z * s, z: f.x * s + f.z * c },
-        speed: 26, dmg, friendly: true, color: 0xffffff, size: 0.5, splash: 3.2, life: 1.6, mail: true, bounce: perks.has('storm') ? 2 : 0,
+        speed: 26, dmg, friendly: true, color: C.you, size: 0.55, splash: 3.2, life: 1.6, mail: true, bounce: perks.has('storm') ? 2 : 0,
       });
     }
     this.g.audio.sfx('shoot');
@@ -270,7 +271,7 @@ export class Player {
         mt.opacity = op;
       }
     }
-    const tint = this.stunT > 0 ? 0x555500 : this.slowT > 0 ? 0x440044 : 0x000000;
+    const tint = this.stunT > 0 ? 0x555555 : this.slowT > 0 ? 0x2a0a30 : 0x000000;
     if (this.tint !== tint) {
       this.tint = tint;
       for (const mt of this.mats) mt.emissive.setHex(tint);

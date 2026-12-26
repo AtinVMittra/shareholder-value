@@ -1,9 +1,8 @@
 import * as THREE from 'three';
 import '@fontsource-variable/libre-franklin/wght.css';
-import '@fontsource/courier-prime/latin-400.css';
-import '@fontsource/courier-prime/latin-700.css';
-import '@fontsource/reenie-beanie/latin-400.css';
 import './styles.css';
+import { Stage } from './stage.js';
+import { C, CARPET } from './palette.js';
 import { buildOffice, zoneAt } from './world/office.js';
 import { Player } from './player.js';
 import { Combat } from './combat.js';
@@ -25,9 +24,8 @@ import { Career } from './career.js';
 import { preloadIcons } from './icons.js';
 import { normalRun, dailyRun, challengeRun, saveDaily, readChallenge, openDaily } from './run.js';
 
-// Signs and posters are painted once, so give the fonts a moment to arrive first.
-const fonts = ['800 20px "Libre Franklin Variable"', '400 20px "Courier Prime"', '700 20px "Courier Prime"', '20px "Reenie Beanie"'];
-await Promise.race([Promise.all(fonts.map((f) => document.fonts.load(f))).catch(() => {}), new Promise((ok) => setTimeout(ok, 1500))]);
+// Signs and posters are painted once, so give the font a moment to arrive first.
+await Promise.race([document.fonts.load('600 20px "Libre Franklin Variable"').catch(() => {}), new Promise((ok) => setTimeout(ok, 1500))]);
 preloadIcons();
 
 // --- Renderer, scene, lights ---
@@ -42,17 +40,20 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.getElementById('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x22302c);
+scene.background = new THREE.Color(CARPET.pit.css);
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 300);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x556070, 1.25));
-const sun = new THREE.DirectionalLight(0xffffff, 1.7);
+// Late afternoon, always. Long shadows do the decorating.
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b4aa, 1.9));
+const sun = new THREE.DirectionalLight(0xffedd2, 2.5);
 sun.castShadow = true;
-sun.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);
-Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 90 });
+sun.shadow.mapSize.set(coarse ? 1536 : 3072, coarse ? 1536 : 3072);
+sun.shadow.bias = -0.0006;
+Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 120 });
 sun.shadow.camera.updateProjectionMatrix();
 scene.add(sun, sun.target);
 
 const camTarget = new THREE.Vector3();
+const stage = new Stage(scene);
 
 // --- Game state shared by every system ---
 const g = {
@@ -107,9 +108,10 @@ g.setUp = (run) => {
   g.skills = new Skills(g);
   g.perks = new Perks(g);
   g.spawner = new Spawner(g);
+  stage.cast(run.job.look, g.career.hat);
   g.hud.resetRun();
   camTarget.copy(g.player.pos);
-  if (run.policy?.noCoffee) for (const c of g.world.coffee) c.light.material.emissive.setHex(0x222222);
+  if (run.policy?.noCoffee) for (const c of g.world.coffee) c.light.material.emissive.setHex(0);
 };
 g.registry = { ...TYPES, ...BOSSES };
 g.spawn = (type, x, z) => {
@@ -117,6 +119,25 @@ g.spawn = (type, x, z) => {
   g.enemies.push(e);
   return e;
 };
+// The picture on the Performance Review: how it ended, seen from above.
+g.snapshot = (w, h, kind) => {
+  const canvas = document.createElement('canvas'), ratio = renderer.getPixelRatio();
+  Object.assign(canvas, { width: w, height: h });
+  renderer.setPixelRatio(1);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  stage.setEnding(kind);
+  setView(true);
+  look(0, 0, 0, 16.5, 0.6);
+  renderer.render(scene, camera);
+  canvas.getContext('2d').drawImage(renderer.domElement, 0, 0);
+  stage.reset();
+  renderer.setPixelRatio(ratio);
+  resize();
+  return canvas;
+};
+g.walkIn = () => (stage.walk = true); // they come a step closer as you clock in
 g.end = (kind) => {
   if (g.state === 'over') return;
   g.clearInput();
@@ -155,7 +176,9 @@ window.__data = { JOBS, POLICIES };
 g.start = () => {
   g.audio.init();
   g.state = 'play';
+  stage.reset();
   g.hud.hideScreen();
+  g.hud.openDoors();
   const { job, policy } = g.run;
   if (job.skill) g.skills.unlock(job.skill);
   for (const id of [job.perk, policy?.perk]) if (id) g.perks.grant(PERKS.find((p) => p.id === id));
@@ -257,32 +280,41 @@ addEventListener('mouseup', (e) => !g.touch && e.button in ATTACK_BUTTONS && g.r
 // Right click is an attack, except on the Performance Review image, which people need to be able to save.
 addEventListener('contextmenu', (e) => e.target.id !== 'rv-img' && e.preventDefault());
 addEventListener('wheel', (e) => (g.camDist = Math.max(10, Math.min(30, g.camDist + e.deltaY * 0.01))), { passive: true });
-addEventListener('resize', () => {
+function resize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
-});
+}
+addEventListener('resize', resize);
 
 // --- Per-frame update ---
 const raycaster = new THREE.Raycaster();
 const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
+// Point the camera and the sun at a spot on the floor. `drop` slides the picture down the screen.
+function look(x, z, yaw, dist, drop, sx = 0, sz = 0) {
+  const pitch = 0.92, h = Math.cos(pitch) * dist;
+  camera.position.set(x + Math.sin(yaw) * h + sx, Math.sin(pitch) * dist, z + Math.cos(yaw) * h + sz);
+  camera.lookAt(x, 1, z - drop);
+  sun.position.set(x - 42, 20, z + 16);
+  sun.target.position.set(x, 0, z);
+}
+
+function setView(onStage) {
+  stage.group.visible = onStage;
+  g.scene.visible = !onStage;
+}
+
 function updateCamera(dt) {
   const p = g.player.pos;
   camTarget.lerp(p, Math.min(1, dt * 8));
-  const pitch = 0.92;
-  const dist = g.camDist * (camera.aspect < 1 ? 1.35 : 1); // pull back on tall (portrait) screens
-  const h = Math.cos(pitch) * dist, y = Math.sin(pitch) * dist;
   let sx = 0, sz = 0;
   if (g.shake > 0) {
     g.shake -= dt;
     sx = (Math.random() - 0.5) * g.shake * 1.5;
     sz = (Math.random() - 0.5) * g.shake * 1.5;
   }
-  camera.position.set(camTarget.x + Math.sin(g.camYaw) * h + sx, y, camTarget.z + Math.cos(g.camYaw) * h + sz);
-  camera.lookAt(camTarget.x, 1, camTarget.z);
-  sun.position.set(p.x + 18, 34, p.z + 12);
-  sun.target.position.set(p.x, 0, p.z);
+  look(camTarget.x, camTarget.z, g.camYaw, g.camDist * (camera.aspect < 1 ? 1.35 : 1), 0, sx, sz); // pull back on tall (portrait) screens
   raycaster.setFromCamera(g.input.ndc, camera);
   raycaster.ray.intersectPlane(ground, g.input.aim);
 }
@@ -322,20 +354,20 @@ function update(dt) {
   const p = g.player;
   for (const c of g.world.coffee) {
     if (g.run.policy?.noCoffee) {
-      if (Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 2.6) p.tellOnce('nocoffee', 'COFFEE IS CANCELLED');
+      if (Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 2.6) p.tellOnce('nocoffee', 'Coffee is cancelled');
     } else if (g.perks.has('handcuffs')) {
-      if (p.burnout > 5 && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 2.6) p.tellOnce('handcuffs', 'NO COFFEE FOR YOU');
+      if (p.burnout > 5 && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 2.6) p.tellOnce('handcuffs', 'No coffee for you');
     } else if (c.cd > 0) {
       c.cd -= dt;
-      if (c.cd <= 0) c.light.material.emissive.setHex(0x00ff66);
+      if (c.cd <= 0) c.light.material.emissive.setHex(C.screen);
     } else if (p.burnout > 5 && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 2.6) {
       const quad = g.perks.has('espresso');
       c.cd = quad ? 12 : 25;
-      c.light.material.emissive.setHex(0x661111);
+      c.light.material.emissive.setHex(0);
       const cut = quad ? 100 : Math.round(45 * (g.run.job.coffee || 1));
       p.heal(cut);
       g.stats.coffee++;
-      if (quad) g.combat.blast(p.pos, 9, 45, 0xc08552);
+      if (quad) g.combat.blast(p.pos, 9, 45, C.you);
       g.hud.float(p.pos, quad ? 'Burnout cleared' : `-${cut} Burnout`, 'good');
       g.audio.sfx('coffee');
     }
@@ -346,7 +378,7 @@ function update(dt) {
     if (Math.hypot(p.pos.x - pto.x, p.pos.z - pto.z) < 1.6) {
       pto.taken = true;
       g.scene.remove(pto.mesh);
-      g.hud.callout('UNLIMITED PTO');
+      g.hud.callout('Unlimited PTO');
       g.audio.sfx('promo');
     }
   }
@@ -374,9 +406,13 @@ function frame(now) {
     g.fan.update(dt);
     update(dt * g.fan.speed); // everything slows together, you included
   }
-  else if (g.state === 'title' || g.state === 'over') g.camYaw += dt * 0.08; // slow showcase orbit
-  updateCamera(dt);
-  if (g.state !== 'title') g.hud.update(dt);
+  const title = g.state === 'title';
+  setView(title);
+  if (title) {
+    stage.update(dt, now / 1000, g.touch ? null : g.input.ndc.x);
+    look(0, 0, 0, camera.aspect < 1 ? 28 : 23, camera.aspect < 1 ? -3 : 0);
+  } else updateCamera(dt);
+  if (!title) g.hud.update(dt);
   const heat = g.economy.combo;
   g.audio.update(g.state !== 'play' ? 0 : heat >= 15 || (g.economy.frozen && g.enemies.some((e) => e.cfg.boss && e.awake)) ? 3 : heat >= 7 ? 2 : 1, g.fan.isOpen);
   renderer.render(scene, camera);

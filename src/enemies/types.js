@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { pick, rand } from '../util.js';
 import { zoneAt } from '../world/office.js';
 import { Q } from '../data/quips.js';
+import { C } from '../palette.js';
 
-const SHIRTS = [0xf4a261, 0xe76f51, 0x8ecae6, 0xb5e48c, 0xcdb4db, 0xffafcc, 0xfefae0, 0x90be6d];
 const SKINS = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
-const HAIRS = [0x2b1d0e, 0x111111, 0x7a4a21, 0xd9b36c, 0x8a8a8a, 0xb5651d];
-const TOOL_COLORS = [0xff5d8f, 0x4cc9f0, 0xffd60a, 0x80ed99, 0xb388ff];
-export const person = (o = {}) => () => ({ shirt: pick(SHIRTS), skin: pick(SKINS), hair: pick(HAIRS), ...o });
+export const person = (o = {}) => () => ({ skin: pick(SKINS), collar: true, ...o });
+const HOOD = 0x33403d;
+// A desktop terminal that has learned to walk.
+const bot = () => ({ shirt: C.white, skin: C.white, hair: C.white, scale: 0.72, wear: [[0.9, 0.75, 0.75, C.white, 0, 2.15, 0], [0.68, 0.48, 0.06, C.screen, 0, 2.18, 0.38, false, true]] });
 
 function floorRing(r, color) {
   const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.07, 4, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6 }));
@@ -19,7 +20,9 @@ function floorRing(r, color) {
 // The regular stakeholders. `value` is $M of Shareholder Value before the rank multiplier.
 export const TYPES = {
   quickask: {
-    name: 'Quick-Ask Colleague', hp: 30, speed: 6.6, contact: 5, value: 3, quips: Q.quickask, look: person(),
+    name: 'Quick-Ask Colleague', hp: 30, speed: 6.6, contact: 5, value: 3, quips: Q.quickask,
+    // A hoodie, and a coffee that is going to go cold.
+    look: person({ collar: false, wear: [[0.74, 0.5, 0.2, HOOD, 0, 1.92, -0.32], [0.6, 0.26, 0.05, HOOD, 0, 1.12, 0.26], [0.18, 0.28, 0.18, C.white, 0, -0.85, 0.16, true]] }),
     onContact(e, g) {
       if (Math.random() < 0.35) {
         g.economy.addBacklog(1);
@@ -29,18 +32,20 @@ export const TYPES = {
   },
   evangelist: {
     name: 'Tool Evangelist', mailMult: 2, hp: 45, speed: 5, keepDist: 11, value: 6, quips: Q.evangelist,
-    look: person({ shirt: 0xff5d8f, prop: { w: 0.5, h: 0.06, d: 0.7, color: 0x222222 } }),
+    // The vest, and a laptop that is always open.
+    look: person({ collar: false, wear: [[1.04, 0.24, 0.66, HOOD, 0, 1.64, 0], [1.04, 0.24, 0.66, HOOD, 0, 1.36, 0], [1.04, 0.24, 0.66, HOOD, 0, 1.08, 0], [0.8, 0.56, 0.06, C.white, 0, 1.5, 0.74], [0.68, 0.44, 0.02, C.screen, 0, 1.5, 0.7, false, true]] }),
     tick(e, g, dt, dist) {
       if (e.cd <= 0 && dist < 20) {
         e.cd = 2.4;
-        g.combat.shoot({ x: e.pos.x, z: e.pos.z, dir: e.dir, speed: 13, dmg: 7, friendly: false, effect: 'slow', src: 'Tool Evangelist', color: pick(TOOL_COLORS), size: 0.55 });
+        g.combat.shoot({ x: e.pos.x, z: e.pos.z, dir: e.dir, speed: 13, dmg: 7, friendly: false, effect: 'slow', src: 'Tool Evangelist', color: C.white, size: 0.55 });
         g.audio.sfx('throw');
       }
     },
   },
   process: {
     name: 'Process Owner', hp: 90, speed: 3.6, contact: 8, value: 8, radius: 0.7, quips: Q.process,
-    look: person({ shirt: 0x6c757d, pants: 0x495057, scale: 1.15, prop: { w: 0.45, h: 0.6, d: 0.06, color: 0xc49a6c } }),
+    // Broad, with a clipboard the size of the process.
+    look: person({ scale: 1.2, wide: 1.3, wear: [[0.8, 1.05, 0.06, C.white, 0, 1.25, 0.5]] }),
     tick(e, g, dt, dist) {
       if (e.cd <= 0 && dist < 20) {
         e.cd = 5;
@@ -51,9 +56,10 @@ export const TYPES = {
   },
   magnet: {
     name: 'Meeting Magnet', hp: 60, speed: 4.5, contact: 8, value: 8, quips: Q.magnet,
-    look: person({ shirt: 0x7b2cbf }),
+    // Stands in the middle of the meeting.
+    look: person({ wear: [[0.16, 0.4, 0.34, C.white, -0.36, 2.08, 0], [0.16, 0.4, 0.34, C.white, 0.36, 2.08, 0]] }),
     init(e) {
-      e.ring = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.09, 4, 16), new THREE.MeshBasicMaterial({ color: 0xc77dff }));
+      e.ring = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.09, 4, 16), new THREE.MeshBasicMaterial({ color: C.white }));
       e.ring.rotation.x = Math.PI / 2;
       e.ring.position.y = 0.2;
       e.group.add(e.ring);
@@ -66,24 +72,26 @@ export const TYPES = {
   },
   aibot: {
     name: 'AI Agent', hp: 20, speed: 8.4, contact: 5, value: 0, radius: 0.45, quips: Q.aibot, height: 2.2,
-    look: () => ({ shirt: 0xcfd8dc, pants: 0x90a4ae, skin: 0x80deea, hair: 0x00bcd4, scale: 0.7 }),
+    look: bot,
   },
   // An AI Agent that works the open-plan floor and is worth something, unlike the boss's.
   agent: {
     name: 'AI Agent', hp: 20, speed: 8, contact: 4, value: 2.5, radius: 0.45, quips: Q.aibot, height: 2.2,
-    look: () => ({ shirt: 0xcfd8dc, pants: 0x90a4ae, skin: 0x80deea, hair: 0x00bcd4, scale: 0.7 }),
+    look: bot,
   },
   auditor: {
     name: 'Badge Auditor', hp: 80, speed: 4.2, contact: 7, value: 9, radius: 0.7, quips: Q.auditor, audits: 8,
-    look: person({ shirt: 0x2b3440, pants: 0x1d232c, tie: 0xffc629, scale: 1.1, prop: { w: 0.25, h: 0.5, d: 0.12, color: 0xe8483b } }),
+    // A peaked cap and an enormous badge.
+    look: person({ scale: 1.12, wear: [[0.74, 0.2, 0.74, C.white, 0, 2.5, 0], [0.7, 0.07, 0.3, C.suit, 0, 2.42, 0.46], [0.4, 0.52, 0.05, C.white, 0, 0.98, 0.29]] }),
     init(e) {
-      e.ring = floorRing(8, 0xe8483b);
+      e.ring = floorRing(8, C.white);
       e.group.add(e.ring);
     },
   },
   calibrator: {
     name: 'Calibrator', hp: 55, speed: 4.4, keepDist: 13, contact: 4, value: 11, quips: Q.calibrator,
-    look: person({ shirt: 0x58b06c, pants: 0x33413a, prop: { w: 0.6, h: 0.45, d: 0.05, color: 0xffffff } }),
+    // Carries a ruler taller than they are.
+    look: person({ wear: [[0.16, 3.3, 0.06, C.white, 0.1, -0.45, 0.2, true]] }),
     tick(e, g) {
       if (e.cd > 0) return;
       e.cd = 2.2;
@@ -94,13 +102,13 @@ export const TYPES = {
         g.hud.float(o.pos, 'MEETS EXPECTATIONS', 'bad');
         any = true;
       }
-      if (any) g.combat.ring(e.pos, 9, 0x58b06c, 0.5);
+      if (any) g.combat.ring(e.pos, 9, C.white, 0.5);
     },
   },
   // Your Own Intern: always an ally, never spawned by the Spawner.
   intern: {
     name: 'Your Intern', permanent: true, hp: 100, speed: 7.4, value: 0, height: 2.5,
-    look: () => ({ shirt: 0x80ed99, pants: 0x3d405b, skin: pick(SKINS), hair: pick(HAIRS), scale: 0.85, prop: { w: 0.35, h: 0.45, d: 0.05, color: 0xffd60a } }),
+    look: person({ scale: 0.85, wear: [[0.6, 0.7, 0.3, C.white, 0, 1.35, -0.4]] }),
   },
 };
 

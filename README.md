@@ -121,6 +121,10 @@ The anon key is meant to be public, and the table only allows reading and adding
 score from the browser, and you remove bad rows from the Supabase dashboard. If the global board is unreachable the
 game falls back to saving the score on the device.
 
+## The look
+
+Minimal: one flat carpet per room, white desks, late-afternoon light and very little on top. Everyone wears the same dark suit and you are the only person in red, so red always means you: your allies, your attacks, your Burnout and your next button. Stakeholders are told apart by shape and by what they carry. The colours are in `src/palette.js`, and the crowd on the title and the Performance Review is in `src/stage.js`.
+
 ## Fonts
 
-Libre Franklin, Courier Prime and Reenie Beanie, all under the SIL Open Font License, bundled through Fontsource.
+Libre Franklin, under the SIL Open Font License, bundled through Fontsource.

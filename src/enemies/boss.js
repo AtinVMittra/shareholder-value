@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { rand } from '../util.js';
 import { zoneAt } from '../world/office.js';
 import { Q } from '../data/quips.js';
+import { C } from '../palette.js';
 
 function ringShot(e, g, n, speed, dmg, color) {
   e.spin = (e.spin || 0) + 0.35;
@@ -16,7 +17,7 @@ function ringShot(e, g, n, speed, dmg, color) {
 export const BOSSES = {
   reorg: {
     name: 'The Reorg Consultant', boss: true, hp: 340, speed: 5.2, contact: 12, value: 120, radius: 0.85, height: 3.9, quips: Q.reorg,
-    look: () => ({ shirt: 0x1f2430, pants: 0x1f2430, skin: 0xe0ac69, hair: 0xcccccc, tie: 0xe63946, scale: 1.4 }),
+    look: () => ({ skin: 0xe0ac69, hair: 0xd8d8d2, collar: true, scale: 1.4, wear: [[0.8, 0.6, 0.24, C.white, 0, -0.95, 0, true]] }),
     onWake(e) { e.say('I have been brought in to "streamline" things.', 3.5); e.cd = 5; },
     tick(e, g, dt, dist) {
       if (e.cd > 0) return;
@@ -31,13 +32,13 @@ export const BOSSES = {
         const q = g.world.randomFreePoint(zn);
         o.pos.set(q.x, 0, q.z);
       }
-      g.combat.ring(g.player.pos, 4, 0xe63946, 0.5);
+      g.combat.ring(g.player.pos, 4, C.white, 0.5);
       g.audio.sfx('boss');
       g.shake = 0.5;
     },
     onDeath(e, g) {
       g.stats.reorg = true;
-      g.hud.callout('BOSS BEATEN');
+      g.hud.callout('Boss beaten');
       g.player.heal(100); // the reward: a clean slate, without another menu
     },
   },
@@ -52,12 +53,12 @@ export const BOSSES = {
         mats.push(m);
         return m;
       };
-      const body = new THREE.Mesh(new THREE.BoxGeometry(3.4, 4.6, 3.4), mat(0x3a3f4b));
+      const body = new THREE.Mesh(new THREE.BoxGeometry(3.4, 4.6, 3.4), mat(C.white));
       body.position.y = 2.3;
       body.castShadow = true;
-      const eye = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.5, 0.2), new THREE.MeshBasicMaterial({ color: 0xff2222 }));
-      eye.position.set(0, 3.4, 1.75);
-      const beige = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.5, 3.7), mat(0xd8cfb4));
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.7, 0.2), new THREE.MeshBasicMaterial({ color: C.screen }));
+      eye.position.set(0, 3.2, 1.68);
+      const beige = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.5, 3.7), mat(C.suit));
       beige.position.y = 4.85;
       group.add(body, eye, beige);
       return { group, mats, parts: null };
@@ -66,7 +67,7 @@ export const BOSSES = {
     tick(e, g) {
       if (e.cd <= 0) {
         e.cd = 2.6;
-        ringShot(e, g, 10, 9, 8, 0x9d4edd);
+        ringShot(e, g, 10, 9, 8, C.white);
       }
       if (e.cd2 <= 0) {
         e.cd2 = 9;
@@ -76,14 +77,14 @@ export const BOSSES = {
     },
     onDeath(e, g) {
       g.stats.legacy = true;
-      g.hud.callout('BOSS BEATEN');
+      g.hud.callout('Boss beaten');
       g.player.heal(100); // the reward: a clean slate, without another menu
     },
   },
 
   cvo: {
     name: 'The Chief Vision Officer', boss: true, hp: 850, speed: 4.5, contact: 14, value: 0, radius: 1.1, height: 5, aggro: 34, quips: Q.cvo,
-    look: () => ({ shirt: 0x14213d, pants: 0x14213d, skin: 0xffdbac, hair: 0xf5f5f5, tie: 0xffd700, scale: 1.85 }),
+    look: () => ({ skin: 0xffdbac, hair: 0xf7f5ee, scale: 1.85, wear: [[0.62, 0.22, 0.62, C.suit, 0, 1.78, 0]] }),
     tick(e, g, dt, dist) {
       const f = e.hp / e.maxHp;
       const ph = f > 0.66 ? 1 : f > 0.33 ? 2 : 3;
@@ -91,7 +92,7 @@ export const BOSSES = {
       if (ph !== e.phase) {
         e.phase = ph;
         const info = Q.cvoPhases[ph - 1];
-        g.hud.callout(info.title.toUpperCase());
+        g.hud.callout(info.title);
         e.speed = [4.5, 6, 7.5][ph - 1];
         e.cd = 2;
         e.cd2 = 3;
@@ -100,7 +101,7 @@ export const BOSSES = {
       if (ph === 1) {
         if (e.cd <= 0) {
           e.cd = 1.8;
-          g.combat.shoot({ x: e.pos.x, z: e.pos.z, dir: e.dir, speed: 15, dmg: 9, friendly: false, src: e.cfg.name, color: 0x00e5ff, size: 0.7, life: 3 });
+          g.combat.shoot({ x: e.pos.x, z: e.pos.z, dir: e.dir, speed: 15, dmg: 9, friendly: false, src: e.cfg.name, color: C.suit, size: 0.7, life: 3 });
           g.audio.sfx('throw');
         }
         if (e.cd2 <= 0) {
@@ -117,20 +118,20 @@ export const BOSSES = {
         if (e.cd <= 0) {
           e.cd = 3.5;
           e.slamT = 0.8;
-          g.combat.ring(e.pos, 7.5, 0xe63946, 0.8);
+          g.combat.ring(e.pos, 7.5, C.suit, 0.8);
         }
         if (e.slamT > 0) {
           e.slamT -= dt;
           if (e.slamT <= 0 && dist < 7.5) {
             p.hurt(14, null, e.cfg.name);
-            g.hud.float(p.pos, 'BADGE SWIPE REQUIRED', 'bad');
+            g.hud.float(p.pos, 'Badge swipe required', 'bad');
           }
         }
       } else {
         if (dist < 20 && dist > 2) p.push(-e.dir.x * 3 * dt, -e.dir.z * 3 * dt);
         if (e.cd <= 0) {
           e.cd = 2.2;
-          ringShot(e, g, 12, 11, 9, 0xffd700);
+          ringShot(e, g, 12, 11, 9, C.suit);
         }
         if (e.cd2 <= 0) {
           e.cd2 = 7;

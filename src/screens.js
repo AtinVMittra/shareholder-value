@@ -2,7 +2,7 @@ import { fmtSV } from './util.js';
 import { RANKS, ENDINGS } from './data/quips.js';
 import { JOBS, HATS, GOALS } from './data/career.js';
 import { submitScore, fetchBoard, cleanName, savedName, savedTeam, MAX_NAME } from './leaderboard.js';
-import { ReviewCard, reviewText } from './review.js';
+import { ReviewCard, PHOTO, reviewText } from './review.js';
 import { icon } from './icons.js';
 import { today, dayNumber, policyFor, jobFor, dailyResult, dailyText, dailyLink, challengeLink, cleanTeam, teamFromLink } from './run.js';
 
@@ -11,7 +11,7 @@ const fmtNum = (n) => Number(n).toLocaleString('en-US');
 const points = (n) => `${fmtNum(n)} point${n === 1 ? '' : 's'}`;
 const longDate = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 
-// Every full-screen menu. Each one is a piece of office stationery: a time card, a memo, a benefits form.
+// Every full-screen menu: a few words on the carpet, and one red button.
 export class Screens {
   constructor(g) {
     this.g = g;
@@ -36,6 +36,7 @@ export class Screens {
 
   show(html, cls = '') {
     this.pressed = null;
+    this.screen.dataset.kind = this.kind;
     this.screen.innerHTML = `<div class="sheet ${cls}">${html}</div>`;
     this.screen.classList.add('show');
     this.screen.scrollTop = 0;
@@ -83,38 +84,23 @@ export class Screens {
     if (el) el.textContent = text;
   }
 
-  // --- Title: a time card ---
+  // --- Title: you, and everybody else ---
   showTitle() {
     this.kind = 'title';
     this.hud.classList.add('hidden');
-    const { career } = this.g, name = savedName(), done = dailyResult();
-    const met = career.data.goals.length;
-    this.show(`<div class="timecard">
-      <div class="tc-hole"></div>
-      <h1 class="logo">Shareholder<span>Value</span></h1>
-      <div class="tc-sub">Employee time card. Do not fold. Do not dream.</div>
-      <dl class="fields">
-        <div><dt>Employee</dt><dd>${esc(name || 'Name pending')}</dd></div>
-        <div><dt>Position</dt><dd>${career.job.name}</dd></div>
-        <div><dt>Best score</dt><dd>${career.data.best ? fmtNum(career.data.best) : 'None yet'}</dd></div>
-      </dl>
-      <p class="brief">Battle stakeholders. Close tickets. Get more tickets. Deliver <b>$1B</b> before the quarter ends.</p>
-      <div class="tc-in"><button class="btn big" data-act="begin">Clock In</button><div class="tc-stamp" id="tc-stamp"></div></div>
-      <div class="ticks">
-        <button class="tick${done ? ' done' : ''}" data-act="standup"><i></i><span><b>Daily Standup</b> ${done ? `${points(done.score)} today` : policyFor(today()).name}</span></button>
-        <button class="tick" data-act="file"><i></i><span><b>Employee File</b> ${met} of ${GOALS.length} goals met</span></button>
-      </div>
-    </div>`, 'card');
+    this.show(`<div class="title"><h1 class="logo">Shareholder<br>Value</h1>
+      <div class="t-go"><button class="btn go" data-act="begin">Clock in</button>
+      <div class="links"><button class="link" data-act="standup">Daily Standup${dailyResult() ? ': done' : ''}</button><button class="link" data-act="file">Employee File</button></div></div></div>`);
   }
 
-  // The clock stamps your card, then the day begins.
+  // The time you clocked in, and the crowd takes a step towards you.
   punchIn(then) {
-    const el = this.el('tc-stamp');
-    if (this.g.instant || !el) return then();
+    const btn = this.screen.querySelector('[data-act=begin]');
+    if (this.g.instant || !btn) return then();
     if (this.punching) return;
     this.punching = true;
-    el.textContent = `IN ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
-    el.classList.add('hit');
+    btn.textContent = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    this.g.walkIn();
     this.g.audio.init();
     this.g.audio.sfx('punch');
     setTimeout(() => {
@@ -123,25 +109,17 @@ export class Screens {
     }, 480);
   }
 
-  memo(to, from, re, body, stamp = '') {
-    return `<div class="memo"><h1>Memo</h1>
-      <dl class="fields"><div><dt>To</dt><dd>${to}</dd></div><div><dt>From</dt><dd>${from}</dd></div><div><dt>Re</dt><dd>${re}</dd></div></dl>
-      ${stamp}${body}</div>`;
-  }
-
   // --- Daily Standup ---
   showStandup() {
     this.kind = 'standup';
     this.hud.classList.add('hidden');
     const day = today(), pol = policyFor(day), job = jobFor(day), done = dailyResult(day);
-    const intro = `<h2>${pol.name}</h2><p>${pol.memo}</p>
-      <ul class="terms"><li><b>Today’s policy:</b> ${pol.rule}</li><li><b>Today you are:</b> ${job.name}. ${job.plus} ${job.minus}</li></ul><p>Same run for everyone. One attempt counts.</p>`;
-    const body = done
-      ? `${intro}<pre class="result">${dailyText(done)}</pre>
-        <div class="acts"><button class="btn" data-act="copyday">${this.g.touch ? 'Share result' : 'Copy result'}</button><button class="btn plain" data-act="daily">Practice it again</button></div>
-        <div class="msg" id="rv-msg" role="status"></div><p class="hand-note">New standup tomorrow. There is always a new standup tomorrow.</p>`
-      : `${intro}<div class="acts"><button class="btn big" data-act="daily">Join standup</button></div>`;
-    this.show(`${this.memo('All staff', 'People Operations', `Daily Standup #${dayNumber(day)}, ${longDate(day)}`, body)}<button class="link" data-act="title">Back to time card</button>`, 'paper');
+    const again = done ? `<pre class="result">${dailyText(done)}</pre>
+        <div class="acts"><button class="btn go" data-act="copyday">${this.g.touch ? 'Share result' : 'Copy result'}</button><button class="btn" data-act="daily">Practice it again</button></div><div class="msg" id="rv-msg" role="status"></div>`
+      : '<div class="acts"><button class="btn go" data-act="daily">Join standup</button></div>';
+    this.show(`<h1>${pol.name}</h1><p>${pol.memo}</p>
+      <ul class="lines"><li>${pol.rule}</li><li>Today you are: ${job.name}. ${job.plus} ${job.minus}</li><li>Daily Standup #${dayNumber(day)}, ${longDate(day)}. Same run for everyone. One attempt counts.</li></ul>
+      ${again}<div class="links"><button class="link" data-act="title">Back</button></div>`);
   }
 
   // --- A colleague's challenge ---
@@ -149,10 +127,9 @@ export class Screens {
     this.kind = 'challenge';
     this.hud.classList.add('hidden');
     const c = this.g.challenge;
-    this.show(`${this.memo('You', esc(c.name), 'Your performance', `<h2>${esc(c.name)} scored ${fmtNum(c.score)}.</h2>
-      <p>Same run, same perks. Beat it.</p>
-      <ul class="terms"><li><b>Job:</b> ${c.job.name}. ${c.job.plus} ${c.job.minus}</li>${c.policy ? `<li><b>Policy:</b> ${c.policy.rule}</li>` : ''}</ul>
-      <div class="acts"><button class="btn big" data-act="accept">Accept</button></div>`)}<button class="link" data-act="title">Decline politely</button>`, 'paper');
+    this.show(`<h1>${esc(c.name)} scored ${fmtNum(c.score)}.</h1><p>Same run, same perks. Beat it.</p>
+      <ul class="lines"><li>You are: ${c.job.name}. ${c.job.plus} ${c.job.minus}</li>${c.policy ? `<li>${c.policy.rule}</li>` : ''}</ul>
+      <button class="btn go" data-act="accept">Accept</button><div class="links"><button class="link" data-act="title">Decline politely</button></div>`);
   }
 
   challengeText() {
@@ -166,7 +143,7 @@ export class Screens {
     const c = this.g.career;
     const jobs = JOBS.map((j) => {
       const open = c.unlocked('job', j.id), goal = GOALS.find((x) => x.job === j.id);
-      return `<button class="bizcard${c.job.id === j.id ? ' on' : ''}" data-act="job" data-arg="${j.id}" ${open ? '' : 'disabled'}>${icon(open ? j.icon : 'lock')}
+      return `<button class="job${c.job.id === j.id ? ' on' : ''}" data-act="job" data-arg="${j.id}" ${open ? '' : 'disabled'}>${icon(open ? j.icon : 'lock')}
         <span><b>${j.name}</b>${open ? `<small>${j.plus}</small><small>${j.minus}</small>` : `<small>To unlock: ${goal.text}</small>`}</span></button>`;
     }).join('');
     const hats = HATS.map((h) => {
@@ -177,12 +154,12 @@ export class Screens {
       const met = c.met(x.id), r = c.reward(x), n = x.count?.(c.data);
       return `<li class="${met ? 'met' : ''}"><i></i><span><b>${x.name}</b> ${x.text}${n && !met ? ` (${fmtNum(Math.min(...n))} of ${n[1]})` : ''}<small>${r.label}: ${r.name}</small></span></li>`;
     }).join('');
-    this.show(`<div class="memo file"><h1>Employee File</h1>
-      <p>${c.data.runs ? `Reviewed ${c.data.runs} time${c.data.runs > 1 ? 's' : ''}. ${fmtNum(c.data.kills)} stakeholders managed.` : 'Nothing on record. Suspicious.'}</p>
-      <h2>Position</h2><div class="bizcards">${jobs}</div>
+    this.show(`<h1>Employee File</h1>
+      <p>${c.data.runs ? `${c.data.best ? `Best score ${fmtNum(c.data.best)}. ` : ''}Reviewed ${c.data.runs} time${c.data.runs > 1 ? 's' : ''}. ${fmtNum(c.data.kills)} stakeholders managed.` : 'Nothing on record. Suspicious.'}</p>
+      <h2>Position</h2><div class="jobs">${jobs}</div>
       <h2>Goals</h2><ul class="goals">${goals}</ul>
-      <h2>Approved headwear</h2><div class="hats">${hats}</div></div>
-      <button class="btn" data-act="title">Back to time card</button>`, 'paper wide');
+      <h2>Approved headwear</h2><div class="hats">${hats}</div>
+      <button class="btn go" data-act="title">Done</button>`, 'wide');
   }
 
   pickCareer(kind, id) {
@@ -195,15 +172,13 @@ export class Screens {
     this.screen.scrollTop = at;
   }
 
-  // --- Pause: the sign on the door ---
+  // --- Pause ---
   showPause() {
     this.kind = 'pause';
-    this.show(`<div class="doorsign"><div class="string"></div><div class="ds-top">Out to lunch</div>
-      <div class="ds-row"><div class="clockface"><i></i><i></i></div><p>The backlog will still be here when you get back.</p></div>
-      <button class="btn big" data-act="resume">Back to work</button></div>
-      ${this.perkList()}
-      <div class="switches"><button class="link" data-act="music" id="sw-music"></button><button class="link" data-act="sound" id="sw-sound"></button>
-      <button class="link" data-act="howopen">How to play</button><button class="link" data-act="home">Quit this run</button></div>`, 'sign');
+    this.show(`<h1>Out to lunch</h1><p>The backlog will still be here when you get back.</p>
+      <button class="btn go" data-act="resume">Back to work</button>
+      <div class="links"><button class="link" data-act="music" id="sw-music"></button><button class="link" data-act="sound" id="sw-sound"></button>
+      <button class="link" data-act="howopen">How to play</button><button class="link" data-act="home">Quit this run</button></div>${this.perkList()}`);
     this.labelSwitches();
   }
 
@@ -223,34 +198,30 @@ export class Screens {
   perkList() {
     const owned = this.g.perks.owned;
     if (!owned.length) return '';
-    return `<div class="perklist"><h2>Your benefits</h2>${owned.map((p) => `<div class="${p.rarity}">${icon(p.icon)}<span><b>${p.name}</b> ${p.desc}${p.catch ? `. <em>${p.catch}</em>` : ''} <q>${p.quip}</q></span></div>`).join('')}</div>`;
+    return `<div class="perklist">${owned.map((p) => `<div>${icon(p.icon)}<span><b>${p.name}</b> ${p.desc}${p.catch ? `. <em>${p.catch}</em>` : ''}</span></div>`).join('')}</div>`;
   }
 
-  // --- Promotions: three forms, a few words each, one tap ---
+  // --- Promotions: three cards, a few words each, one tap ---
   showDraft(d, hand) {
     this.kind = 'draft';
-    const cards = hand.map((p, i) => `<button type="button" class="perk ${p.rarity || 'skillcard'}" data-act="perk" data-arg="${i}" style="--i:${i}">
+    const cards = hand.map((p, i) => `<button type="button" class="perk" data-act="perk" data-arg="${i}" style="--i:${i}">
         ${icon(p.icon)}<span class="p-body"><b>${p.name}</b><span class="p-desc">${p.short || p.desc}</span>${p.catch ? `<span class="p-catch">${p.catch}</span>` : ''}</span>
         ${this.g.touch ? '' : `<kbd>${i + 1}</kbd>`}</button>`).join('');
-    this.show(`<div class="draft"><div class="d-head"><span class="stamp">${d.kicker}</span><h1>${d.title}</h1></div><div class="hand">${cards}</div></div>`, 'desk');
+    this.show(`<div class="draft"><p>${d.kicker}</p><h1>${d.title}</h1><div class="hand">${cards}</div></div>`, 'wide');
   }
 
-  // APPROVED lands on the one you chose and the others are filed.
+  // The one you chose turns red and the others leave.
   stampPick(i) {
-    this.screen.querySelectorAll('.perk').forEach((el, k) => {
-      el.classList.add(k === i ? 'chosen' : 'filed');
-      if (k === i) el.insertAdjacentHTML('beforeend', '<span class="stamp hit">Approved</span>');
-    });
+    this.screen.querySelectorAll('.perk').forEach((el, k) => el.classList.add(k === i ? 'chosen' : 'filed'));
   }
 
   // --- Cash out or keep going ---
   showOffer() {
     this.kind = 'offer';
     const e = this.g.economy, now = (this.offered = e.score('win').total), target = Math.round(e.sv) + 1500 * (e.quarter + 1);
-    this.show(`<div class="memo offer"><h1>Separation Agreement</h1><span class="stamp">Quarter survived</span>
-      <div class="choices"><div><h2>Take the package</h2><p class="amount">${fmtNum(now)}</p><p>Guaranteed.</p><button class="btn" data-act="cashout">Cash out</button></div>
-      <div><h2>Stay one more quarter</h2><p class="amount">+${fmtNum(500 * 2 ** (e.quarter + 1))}<small> bonus</small></p>
-      <p>Reach ${fmtSV(target)}. Fail and keep only <b>${fmtNum(Math.floor(e.sv / 2))}</b>.</p><button class="btn red" data-act="gamble">Risk it</button></div></div></div>`, 'paper wide');
+    this.show(`<h1>Quarter survived</h1><div class="choices">
+      <div><h2>Take the package</h2><p class="amount">${fmtNum(now)}</p><p>Guaranteed.</p><button class="btn" data-act="cashout">Cash out</button></div>
+      <div><h2>Stay one more quarter</h2><p class="amount">+${fmtNum(500 * 2 ** (e.quarter + 1))}</p><p>Reach ${fmtSV(target)}. Fail and keep only ${fmtNum(Math.floor(e.sv / 2))}.</p><button class="btn go" data-act="gamble">Risk it</button></div></div>`, 'wide');
   }
 
   // --- Tutorial ---
@@ -266,14 +237,14 @@ export class Screens {
     this.kind = 'how';
     this.howThen = then;
     const t = this.g.touch;
-    const scene = (dist, ic) => `<div class="scene ${dist}">${icon('you')}<em>${icon(ic)}</em>${icon('them')}</div>`;
+    const scene = (dist, ic) => `<div class="scene ${dist}"><i class="guy me"></i><em>${icon(ic)}</em><i class="guy"></i></div>`;
     const tile = (art, what, how) => `<div class="tile"><div class="t-art">${art}</div><b>${what}</b><span>${how}</span></div>`;
     this.show(`<div class="how"><div class="tiles">
       ${tile(t ? '<div class="mock-stick"><i>▲</i><i>▼</i><i>◀</i><i>▶</i><div class="knob"></div></div>' : '<div class="keys"><kbd>W</kbd><div><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div></div>', 'Move', t ? 'Left thumb' : 'W A S D')}
       ${tile(scene('close', 'no'), 'Close: Hard No', t ? 'Hold the hand' : 'Hold left click')}
       ${tile(scene('far', 'mail'), 'Far: Reply-All', t ? 'Hold the envelope' : 'Hold right click')}
-      ${tile(`<div class="burn-art"><div class="candle"><div class="wax"><i></i><i></i></div></div>${icon('espresso')}</div>`, 'Burning out?', 'Find coffee')}
-      </div><button class="btn big" data-act="how">${then === 'start' ? 'Start working' : 'Got it'}</button></div>`, 'paper');
+      ${tile(`<div class="burn-art"><div class="bar burn"><div></div></div>${icon('espresso')}</div>`, 'Burning out?', 'Find coffee')}
+      </div><button class="btn go" data-act="how">${then === 'start' ? 'Start working' : 'Got it'}</button></div>`, 'wide');
   }
 
   howDone() {
@@ -305,25 +276,24 @@ export class Screens {
     this.endKind = kind;
     const { economy: eco, run, career } = this.g, e = ENDINGS[kind], won = kind === 'win';
     this.score = { ...sc, won };
-    this.review = new ReviewCard(this.g, kind);
+    this.review = new ReviewCard(this.g, kind, this.g.snapshot(PHOTO.w, PHOTO.h, kind));
     this.review.link = run.day ? dailyLink() : null; // normal runs get a challenge link, made when the name is known
-    const parts = [`${fmtSV(eco.sv)} Shareholder Value`];
-    if (won) parts.push(`+${fmtNum(sc.bonus)} bonus`);
+    const parts = [];
+    if (won) parts.push(`${fmtSV(eco.sv)} and a bonus of ${fmtNum(sc.bonus)}`);
     if (sc.gambled) parts.push('halved, because you stayed');
     const goals = career.fresh.map((x) => `<li class="met"><i></i><span><b>${x.name}</b><small>${career.reward(x).label}: ${career.reward(x).name}</small></span></li>`).join('');
     const daily = run.day && `<div class="slip"><pre class="result">${dailyText({ day: run.day, score: sc.total, marks: eco.marks, kind })}</pre>${run.practice
       ? `<p>Practice run. Your official result today is ${points(dailyResult()?.score ?? sc.total)}.</p>`
-      : `<button class="btn small" type="button" data-act="copyday">${this.g.touch ? 'Share result' : 'Copy result'}</button>`}</div>`;
-    this.show(`<div class="end"><div class="end-head"><h1>${e.title}</h1></div>
-      <div class="end-card">${this.reviewHtml(savedName())}</div>
-      <div class="end-side"><div class="scorebox"><small>Final score</small><b>${fmtNum(sc.total)}</b><span>${parts.join(', ')}</span></div>
+      : `<button class="btn" type="button" data-act="copyday">${this.g.touch ? 'Share result' : 'Copy result'}</button>`}</div>`;
+    this.show(`<div class="end"><div class="end-card">${this.reviewHtml(savedName())}</div>
+      <div class="end-side"><h1>${e.title}</h1><p class="big">${fmtNum(sc.total)}</p>${parts.length ? `<p>${parts.join(', ')}</p>` : ''}
       <p class="near">${this.nearMiss(kind, sc.total, best)}</p>
-      <div class="acts"><button class="btn big" type="button" data-act="restart">Reapply${this.g.touch ? '' : ' (R)'}</button>
-      ${run.day ? '' : '<button class="btn plain" type="button" data-act="challenge">Challenge a colleague</button>'}</div>
+      <div class="acts"><button class="btn go" type="button" data-act="restart">Reapply${this.g.touch ? '' : ' (R)'}</button>
+      ${run.day ? '' : '<button class="btn" type="button" data-act="challenge">Challenge a colleague</button>'}</div>
       ${daily || ''}
       ${goals ? `<ul class="goals">${goals}</ul>` : ''}
       ${run.practice ? '' : this.formHtml()}
-      <button class="link" type="button" data-act="home">Back to time card</button></div></div>`, 'desk wide');
+      <button class="link" type="button" data-act="home">Back to the lift</button></div></div>`, 'wide');
     const input = this.el('lb-name');
     if (!input) return;
     // Put the name on the review as it is typed, without redrawing on every key.
@@ -341,14 +311,14 @@ export class Screens {
     return `<form id="lb-form" class="lb-form" autocomplete="off">
       <div class="lb-entry"><label>Name<input id="lb-name" maxlength="${MAX_NAME}" value="${esc(savedName())}" enterkeyhint="done" autocapitalize="words"></label>
       <label>Team (optional)<input id="lb-team" maxlength="${MAX_NAME}" value="${esc(teamFromLink || savedTeam())}" placeholder="DESIGN" enterkeyhint="done" autocapitalize="characters"></label></div>
-      <button class="btn small" type="submit">See where I rank</button>
+      <button class="btn" type="submit">See where I rank</button>
       <div class="msg" id="lb-msg"></div></form>`;
   }
 
   reviewHtml(name) {
     const share = this.g.touch && navigator.share ? 'Share my review' : 'Copy review image';
-    return `<div class="printer"><div class="slot-out"><img id="rv-img" src="${this.draw(name)}" alt="${esc(reviewText(this.review.d))}"></div></div>
-      <div class="rv-btns"><button class="btn small" type="button" data-act="share">${share}</button>
+    return `<img id="rv-img" src="${this.draw(name)}" alt="${esc(reviewText(this.review.d))}">
+      <div class="rv-btns"><button class="btn" type="button" data-act="share">${share}</button>
       <button class="link" type="button" data-act="saveimg">Save image</button><button class="link" type="button" data-act="copytext">Copy text</button></div>
       <div class="msg" id="rv-msg" role="status"></div>`;
   }
@@ -389,7 +359,7 @@ export class Screens {
     if (res && this.g.run === run && this.kind === 'end') this.showBoard(res, entry);
   }
 
-  // --- Leaderboard: a printout on green-bar paper ---
+  // --- Leaderboard: plain rows, with you in red ---
   boardRow(rank, r, you) {
     const extra = r.people ? `${r.people} ${r.people === 1 ? 'person' : 'people'}` : r.title || '';
     return `<div class="lb-row${you ? ' you' : ''}"><span class="r">${fmtNum(rank)}</span><span class="n">${esc(r.name)}${r.won ? ' *' : ''}</span><span class="t">${esc(extra)}</span><span class="s">${fmtNum(r.score)}</span></div>`;
@@ -405,13 +375,12 @@ export class Screens {
       : res.fellBack ? 'Could not reach the global board, so this score was saved on this device only.'
         : res.source === 'local' ? 'Scores are saved on this device.' : '';
     const tabs = run.day ? '' : `<div class="tabs"><button data-act="tab" data-arg="all">Everyone</button>${entry.team ? `<button data-act="tab" data-arg="team">${esc(entry.team)}</button>` : ''}<button data-act="tab" data-arg="teams">Teams</button></div>`;
-    this.show(`<div class="end"><div class="end-head"><h1>${res.rank === 1 ? 'Number one. Expect a meeting about it.' : 'Stack Ranking'}</h1></div>
-      <div class="end-card">${this.reviewHtml(entry.name)}</div>
-      <div class="end-side"><p class="rankline">You ranked <b>#${fmtNum(res.rank)}</b> of ${fmtNum(res.total)} ${where}.</p>${above}
+    this.show(`<div class="end"><div class="end-card">${this.reviewHtml(entry.name)}</div>
+      <div class="end-side"><p class="big">#${fmtNum(res.rank)}</p><p class="near">${res.rank === 1 ? 'First' : 'Out'} of ${fmtNum(res.total)} ${where}.${res.rank === 1 ? ' Expect a meeting about it.' : ''}</p>${above}
       ${tabs}<div class="board" id="board"></div><p class="lb-note" id="lb-note">${note}</p>
-      <div class="acts"><button class="btn big" data-act="restart">Reapply${this.g.touch ? '' : ' (R)'}</button>
-      <button class="btn plain" data-act="${run.day ? 'copyday' : 'challenge'}">${run.day ? (this.g.touch ? 'Share result' : 'Copy result') : 'Challenge a colleague'}</button></div>
-      <button class="link" data-act="home">Back to time card</button></div></div>`, 'desk wide');
+      <div class="acts"><button class="btn go" data-act="restart">Reapply${this.g.touch ? '' : ' (R)'}</button>
+      <button class="btn" data-act="${run.day ? 'copyday' : 'challenge'}">${run.day ? (this.g.touch ? 'Share result' : 'Copy result') : 'Challenge a colleague'}</button></div>
+      <button class="link" data-act="home">Back to the lift</button></div></div>`, 'wide');
     this.showTab('all');
   }
 
@@ -423,7 +392,7 @@ export class Screens {
       board.innerHTML = res.top.map((r, i) => this.boardRow(i + 1, r, r.id === res.id)).join('') + mine;
       return;
     }
-    board.innerHTML = '<div class="lb-gap">Printing…</div>';
+    board.innerHTML = '<div class="lb-gap">One moment…</div>';
     const b = await fetchBoard(kind, entry.team);
     if (this.el('board') !== board || !this.screen.querySelector(`.tabs .on[data-arg="${kind}"]`)) return; // they moved on
     const rows = b.top.map((r, i) => this.boardRow(i + 1, r, kind === 'teams' ? r.name === entry.team : r.name === entry.name)).join('');

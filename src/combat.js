@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { C } from './palette.js';
 import { pointBlocked } from './util.js';
 
 // Attacks, projectiles, floor hazards and short-lived visual effects.
@@ -15,7 +16,7 @@ export class Combat {
     this.arcGeo = new THREE.RingGeometry(1.1, 3.4, 10, 1, Math.PI / 2 - 1.2, 2.4);
     this.arcGeo.rotateX(-Math.PI / 2);
     this.paperGeo = new THREE.PlaneGeometry(0.42, 0.56);
-    this.paperMats = [0xffffff, 0xffffff, 0xfff0a8, 0xf9c6d6].map((c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
+    this.paperMat = new THREE.MeshBasicMaterial({ color: C.white, side: THREE.DoubleSide });
     this.sheets = [];
     this.puddleGeo = new THREE.CylinderGeometry(1, 1, 0.06, 14);
   }
@@ -33,7 +34,7 @@ export class Combat {
       e.damage(dmg, dir, kb);
       hits++;
     }
-    const m = new THREE.Mesh(this.arcGeo, new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+    const m = new THREE.Mesh(this.arcGeo, new THREE.MeshBasicMaterial({ color: C.you, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
     m.position.set(origin.x, 1.1, origin.z);
     const reach = range / 3.4; // the arc is drawn for the standard reach
     // The arc is built around +Z after the flat rotation; turn it to face `dir`.
@@ -45,7 +46,7 @@ export class Combat {
   }
 
   shoot({ x, z, dir, speed, dmg, friendly, color, size = 0.5, life = 3, effect, splash = 0, mail = false, src, bounce = 0, skip = null }) {
-    const mat = new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.45, flatShading: true });
+    const mat = new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.35, flatShading: true });
     const mesh = new THREE.Mesh(mail ? this.mailGeo : this.projGeo, mat);
     mesh.scale.setScalar(size);
     mesh.position.set(x, 1.3, z);
@@ -79,13 +80,13 @@ export class Combat {
     if (!best) return;
     const x = pr.mesh.position.x, z = pr.mesh.position.z;
     const dx = best.pos.x - x, dz = best.pos.z - z, l = Math.hypot(dx, dz) || 1;
-    this.shoot({ x, z, dir: { x: dx / l, z: dz / l }, speed: 26, dmg: pr.dmg, friendly: true, color: 0xffe066, size: 0.45, splash: pr.splash, life: 0.8, mail: true, bounce: pr.bounce - 1, skip });
+    this.shoot({ x, z, dir: { x: dx / l, z: dz / l }, speed: 26, dmg: pr.dmg, friendly: true, color: C.you, size: 0.45, splash: pr.splash, life: 0.8, mail: true, bounce: pr.bounce - 1, skip });
   }
 
   // Paperwork goes everywhere when somebody is let go.
   papers(pos, n) {
     for (let i = 0; i < n && this.sheets.length < 90; i++) {
-      const m = new THREE.Mesh(this.paperGeo, this.paperMats[i % 4]);
+      const m = new THREE.Mesh(this.paperGeo, this.paperMat);
       const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 4;
       m.position.set(pos.x, 1.2 + Math.random(), pos.z);
       m.rotation.set(Math.random() * 6, Math.random() * 6, 0);
@@ -139,7 +140,7 @@ export class Combat {
           if (Math.hypot(e.pos.x - x, e.pos.z - z) < e.radius + pr.r + 0.2) {
             if (pr.bounce > 0) this.bounce(pr, e);
             const soft = pr.mail && e.cfg.mailMult; // some people cannot resist an email
-            if (soft) this.g.hud.float(e.pos, 'INBOX OVERLOAD', 'good');
+            if (soft) this.g.hud.float(e.pos, 'Inbox overload', 'good');
             e.damage(pr.dmg * (soft || 1), { x: pr.vx, z: pr.vz, norm: true }, 5);
             hit = true;
             break;
@@ -152,7 +153,7 @@ export class Combat {
       if (hit) {
         if (pr.friendly && pr.splash && pr.life > 0) {
           // "Reply-All": everyone nearby gets a copy.
-          this.ring(pr.mesh.position, pr.splash, 0xffffff, 0.25);
+          this.ring(pr.mesh.position, pr.splash, C.you, 0.25);
           for (const e of g.enemies) {
             if (e.ally || e.dead) continue;
             if (Math.hypot(e.pos.x - x, e.pos.z - z) < pr.splash + e.radius) e.damage(9, null, 0);
@@ -195,7 +196,7 @@ export class Combat {
       pd.mesh.material.opacity = armed ? 0.85 : 0.3 + 0.2 * Math.sin(pd.t * 20);
       if (armed && p.shieldT <= 0 && p.dashT <= 0 && Math.hypot(p.pos.x - pd.x, p.pos.z - pd.z) < pd.r) {
         p.hurt(5, 'stun', 'Process Owner');
-        g.hud.float(p.pos, 'STUCK IN APPROVALS', 'bad');
+        g.hud.float(p.pos, 'Stuck in approvals', 'bad');
         this.kill(this.puddles, i);
       } else if (pd.t > pd.life) {
         this.kill(this.puddles, i);

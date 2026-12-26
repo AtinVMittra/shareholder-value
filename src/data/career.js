@@ -1,14 +1,16 @@
+import { C } from '../palette.js';
+
 // Jobs, hats and the goals that unlock them.
 //
 // Job fields: skill or perk to start with; punch, mail, hurt, coffee, value and hp are multipliers;
 // ally multiplies how long Delegate lasts; sv is the head start in $M; look is the outfit.
 export const JOBS = [
-  { id: 'newhire', name: 'New Hire', icon: 'badge', plus: 'No strengths.', minus: 'No weaknesses. No desk.', look: { shirt: 0x2f6fed } },
-  { id: 'remote', name: 'Remote Worker', icon: 'couch', plus: 'Starts with Out of Office. Reply-All hits 40% harder.', minus: 'Hard No hits 30% softer.', skill: 'dash', mail: 1.4, punch: 0.7, look: { shirt: 0x9aa3ad, pants: 0x7a5aa6 } },
-  { id: 'consultant', name: 'Consultant', icon: 'suitcase', plus: 'Starts with Synergy Blast. Stakeholders pay 25% more.', minus: 'Coffee only half works.', skill: 'blast', value: 1.25, coffee: 0.5, look: { shirt: 0x222b3a, pants: 0x222b3a, tie: 0xd3372f } },
-  { id: 'oncall', name: 'On-Call Engineer', icon: 'pager', plus: 'Starts with an AI Copilot.', minus: 'Every hit causes 15% more Burnout.', perk: 'copilot', hurt: 1.15, look: { shirt: 0x24262b, pants: 0x3b4a63 } },
-  { id: 'manager', name: 'Middle Manager', icon: 'handoff', plus: 'Starts with Delegate. Allies stay twice as long.', minus: 'Your own attacks are 20% weaker.', skill: 'delegate', ally: 2, punch: 0.8, mail: 0.8, look: { shirt: 0xa9c7e8, pants: 0xb59a6a, tie: 0x3f6b4f } },
-  { id: 'nephew', name: 'The CEO’s Nephew', icon: 'crown', plus: 'Promoted before you sit down.', minus: 'Everyone is 25% tougher on you. Fairly.', sv: 25, hp: 1.25, look: { shirt: 0xf3f0e8, pants: 0xe9b949 } },
+  { id: 'newhire', name: 'New Hire', icon: 'badge', plus: 'No strengths.', minus: 'No weaknesses. No desk.', look: { shirt: C.you } },
+  { id: 'remote', name: 'Remote Worker', icon: 'couch', plus: 'Starts with Out of Office. Reply-All hits 40% harder.', minus: 'Hard No hits 30% softer.', skill: 'dash', mail: 1.4, punch: 0.7, look: { shirt: C.you, pants: C.white, wear: [[0.74, 0.5, 0.2, 0xb52a16, 0, 1.92, -0.32]] } },
+  { id: 'consultant', name: 'Consultant', icon: 'suitcase', plus: 'Starts with Synergy Blast. Stakeholders pay 25% more.', minus: 'Coffee only half works.', skill: 'blast', value: 1.25, coffee: 0.5, look: { shirt: C.you, collar: true } },
+  { id: 'oncall', name: 'On-Call Engineer', icon: 'pager', plus: 'Starts with an AI Copilot.', minus: 'Every hit causes 15% more Burnout.', perk: 'copilot', hurt: 1.15, look: { shirt: C.you, wear: [[0.16, 0.4, 0.34, C.white, -0.36, 2.08, 0], [0.16, 0.4, 0.34, C.white, 0.36, 2.08, 0]] } },
+  { id: 'manager', name: 'Middle Manager', icon: 'handoff', plus: 'Starts with Delegate. Allies stay twice as long.', minus: 'Your own attacks are 20% weaker.', skill: 'delegate', ally: 2, punch: 0.8, mail: 0.8, look: { shirt: C.you, wear: [[1.04, 0.24, 0.66, 0xb52a16, 0, 1.64, 0], [1.04, 0.24, 0.66, 0xb52a16, 0, 1.36, 0], [1.04, 0.24, 0.66, 0xb52a16, 0, 1.08, 0]] } },
+  { id: 'nephew', name: 'The CEO’s Nephew', icon: 'crown', plus: 'Promoted before you sit down.', minus: 'Everyone is 25% tougher on you. Fairly.', sv: 25, hp: 1.25, look: { shirt: C.you, pants: C.white, wear: [[0.6, 0.16, 0.06, C.suit, 0, 2.1, 0.29]] } },
 ];
 
 export const HATS = [

@@ -3,12 +3,12 @@ import { RATINGS, FEEDBACK } from './data/feedback.js';
 import { GAME_URL } from './config.js';
 import { fmtSV, pick, FONT } from './util.js';
 import { iconImage } from './icons.js';
+import { CARPET } from './palette.js';
 import { dayNumber } from './run.js';
 
 // The Performance Review: a shareable picture of the run that just ended.
-const W = 1080, H = 1350, M = 72;
-const INK = '#17191e', SOFT = '#5c6068', LINE = '#17191e', PAPER = '#f7f6f1', RED = '#cf2f27', GREEN = '#1d7a46', BLUE = '#1f4e9c', MANILA = '#e6c78f';
-const SANS = FONT.print, TYPE = FONT.type, HAND = FONT.hand;
+const W = 1080, H = 1350, M = 64, WHITE = '#ffffff';
+export const PHOTO = { w: 1080, h: 640 };
 const shortUrl = GAME_URL.replace(/^https?:\/\//, '').replace(/\/$/, '');
 
 // Collect everything the card shows. Called once per run, so the comments do not change while you type your name.
@@ -25,7 +25,6 @@ export function buildReview(g, kind) {
     closed: eco.closed,
     backlog: eco.backlog,
     seconds: Math.round(g.time),
-    log: [...eco.log, eco.sv],
     perks: g.perks.owned,
     style: g.perks.style(),
     killer: kind === 'burnout' ? p.lastHitBy : null,
@@ -68,144 +67,64 @@ function wrap(c, text, max) {
   return cur ? [...lines, cur] : lines;
 }
 
-export function drawReview(canvas, d, name) {
+// The picture on top, then your number, then what it says about you.
+export function drawReview(canvas, d, name, photo) {
   canvas.width = W;
   canvas.height = H;
   const c = canvas.getContext('2d');
-  const text = (s, x, y, font, color = INK, align = 'left') => {
-    c.font = font;
-    c.fillStyle = color;
+  c.fillStyle = CARPET.pit.css;
+  c.fillRect(0, 0, W, H);
+  // Match the page to the carpet in the photo exactly, so there is no edge between them.
+  c.drawImage(photo, 0, 0);
+  const [r, g, b] = c.getImageData(24, PHOTO.h - 12, 1, 1).data;
+  c.fillStyle = `rgb(${r},${g},${b})`;
+  c.fillRect(0, PHOTO.h - 1, W, H);
+  c.textBaseline = 'alphabetic';
+  const text = (s, x, y, weight, size, align = 'left', gap = -0.02) => {
+    c.font = `${weight} ${size}px ${FONT}`;
+    c.letterSpacing = `${(size * gap).toFixed(1)}px`;
+    c.fillStyle = WHITE;
     c.textAlign = align;
     c.fillText(s, x, y);
   };
-  const label = (s, x, y, align) => text(s, x, y, `600 23px ${SANS}`, SOFT, align);
+  const full = W - M * 2;
   const rule = (y) => {
-    c.fillStyle = LINE;
-    c.fillRect(M, y, W - M * 2, 2);
+    c.fillStyle = 'rgba(255,255,255,.35)';
+    c.fillRect(M, y, full, 2);
   };
-  c.textBaseline = 'alphabetic';
-  c.fillStyle = PAPER;
-  c.fillRect(0, 0, W, H);
 
-  // Letterhead
-  text('Performance Review', M, 92, `900 64px ${SANS}`);
-  text(`Shareholder Value, Inc.   ${d.when}`, M, 134, `400 26px ${TYPE}`);
-  c.fillStyle = INK;
-  c.fillRect(M, 152, W - M * 2, 6);
+  const who = name || `Employee #${d.badge}`, line = `${who}, ${d.job === 'New Hire' ? d.title : `${d.title} (${d.job})`}`;
+  text(line, M, 698, 500, fit(c, line, `500 $px ${FONT}`, 32, full));
+  text(fmtSV(d.sv), M - 8, 880, 600, 200, 'left', -0.06);
+  text(`${d.rating}.`, M, 956, 600, fit(c, `${d.rating}.`, `600 $px ${FONT}`, 50, full), 'left', -0.035);
+  c.font = `400 30px ${FONT}`;
+  c.letterSpacing = '0px';
+  wrap(c, d.comment, full).slice(0, 2).forEach((ln, i) => text(ln, M, 1004 + i * 40, 400, 30, 'left', 0));
 
-  // Who
-  label('Employee', M, 196);
-  const who = name || `Employee #${d.badge}`;
-  const ns = fit(c, who, `700 $px ${TYPE}`, 62, 545); // stops short of the stamp
-  text(who, M, 252, `700 ${ns}px ${TYPE}`);
-  text(d.job === 'New Hire' ? d.title : `${d.title}, hired as ${/^[AEIOU]/.test(d.job) ? 'an' : d.job.startsWith('The') ? '' : 'a'} ${d.job}`.replace('  ', ' '), M, 293, `600 ${fit(c, `${d.title}, hired as a ${d.job}`, `600 $px ${SANS}`, 28, 600)}px ${SANS}`, SOFT);
-  rule(318);
-
-  // The number, over a chart of the run
-  label('Shareholder Value delivered', M, 364);
-  const cx = M, cw = W - M * 2, cy = 384, ch = 236;
-  const max = Math.max(1, ...d.log);
-  c.beginPath();
-  d.log.forEach((v, i) => {
-    const x = cx + (i / Math.max(1, d.log.length - 1)) * cw, y = cy + ch - (v / max) * (ch - 24);
-    if (i) c.lineTo(x, y);
-    else c.moveTo(x, y);
+  // Two columns of facts
+  rule(1078);
+  const mm = `${Math.floor(d.seconds / 60)}:${String(d.seconds % 60).padStart(2, '0')}`, half = full / 2 - 20;
+  const ended = d.won ? 'Took the CVO’s job' : d.killer ? `Burned out by ${article(d.killer)}` : 'Missed the quarter';
+  [[ended, `${d.kills.toLocaleString('en-US')} stakeholders, ${d.closed.toLocaleString('en-US')} tickets`], [d.style, `${mm} on the clock, ×${d.combo.toFixed(1)} synergy`]].forEach(([top, sub], i) => {
+    const x = M + i * (half + 40);
+    text(top, x, 1126, 600, fit(c, top, `600 $px ${FONT}`, 30, half));
+    text(sub, x, 1164, 400, fit(c, sub, `400 $px ${FONT}`, 26, half), 'left', 0);
   });
-  c.strokeStyle = GREEN;
-  c.lineWidth = 7;
-  c.lineJoin = 'round';
-  c.stroke();
-  c.lineTo(cx + cw, cy + ch);
-  c.lineTo(cx, cy + ch);
-  c.closePath();
-  c.fillStyle = 'rgba(29,122,70,.15)';
-  c.fill();
-  c.lineWidth = 16;
-  c.strokeStyle = PAPER;
-  c.font = `900 118px ${SANS}`;
-  c.textAlign = 'left';
-  c.strokeText(fmtSV(d.sv), M, 480);
-  text(fmtSV(d.sv), M, 480, `900 118px ${SANS}`, GREEN);
-  rule(cy + ch);
 
-  // Two answers everyone wants to know
-  const col = W / 2 + 14, half = W / 2 - M - 14;
-  const fact = (lab, val, sub, x, color = INK) => {
-    label(lab, x, 668);
-    const s = fit(c, val, `800 $px ${SANS}`, 36, half);
-    text(val, x, 710, `800 ${s}px ${SANS}`, color);
-    if (sub) {
-      const q = fit(c, sub, `400 $px ${SANS}`, 23, half);
-      text(sub, x, 744, `400 ${q}px ${SANS}`, SOFT);
-    }
-  };
-  if (d.won) fact('Reason for leaving', 'Took the CVO’s job', 'Pizza party pending', M, GREEN);
-  else fact('Terminated by', d.killer || 'The calendar', d.killer ? 'Cause: burnout' : 'Guidance missed', M, RED);
-  fact('Work style', d.style, d.nemesis ? `${d.nemesis.pct}% of burnout: ${d.nemesis.name}` : 'No recorded burnout', col);
-  rule(772);
-
-  // Numbers
-  const mm = `${Math.floor(d.seconds / 60)}:${String(d.seconds % 60).padStart(2, '0')}`;
-  [[d.kills, 'Stakeholders'], [d.closed, 'Tickets closed'], [`×${d.combo.toFixed(1)}`, 'Peak synergy'], [mm, 'On the clock']].forEach(([v, l], i) => {
-    const x = M + (i + 0.5) * ((W - M * 2) / 4);
-    text(Number.isFinite(v) ? v.toLocaleString('en-US') : v, x, 832, `900 46px ${SANS}`, INK, 'center');
-    text(l, x, 864, `400 22px ${SANS}`, SOFT, 'center');
-  });
-  rule(890);
-
-  // The build, on the same coloured forms as in the game
-  label('Benefits elected', M, 936);
-  if (!d.perks.length) text('None. Not even dental.', M, 990, `400 30px ${TYPE}`);
-  let px = M, py = 954;
-  for (const p of d.perks) {
-    c.font = `800 23px ${SANS}`;
-    const w = c.measureText(p.name).width + 74;
-    if (px + w > W - M) {
-      px = M;
-      py += 58;
-    }
-    if (py > 1076) break; // three rows is all the form has room for
-    c.fillStyle = { cursed: '#f8bfd2', legendary: '#f7c544', rare: '#ffee9e', common: '#ffffff' }[p.rarity];
-    c.fillRect(px, py, w, 50);
-    c.strokeStyle = INK;
-    c.lineWidth = 2;
-    c.strokeRect(px, py, w, 50);
+  // Every perk you picked, as one row of icons
+  d.perks.slice(0, 14).forEach((p, i) => {
     const im = iconImage(p.icon);
-    if (im) c.drawImage(im, px + 10, py + 6, 38, 38);
-    text(p.name, px + 58, py + 33, `800 23px ${SANS}`);
-    px += w + 12;
-  }
-
-  // Manager comment, in ballpoint
-  label('Manager comments', M, 1162);
-  c.font = `52px ${HAND}`;
-  wrap(c, d.comment, W - M * 2).slice(0, 3).forEach((ln, i) => text(ln, M, 1206 + i * 42, `52px ${HAND}`, BLUE));
-
-  // The stamp, over everything
-  c.save();
-  c.translate(W - M - 178, 232);
-  c.rotate(-0.11);
-  c.globalAlpha = 0.9;
-  c.font = `900 30px ${SANS}`;
-  const st = wrap(c, d.rating.toUpperCase(), 330);
-  const sw = Math.max(...st.map((l) => c.measureText(l).width)) + 44, sh = st.length * 36 + 30;
-  c.strokeStyle = d.won ? GREEN : RED;
-  c.lineWidth = 7;
-  c.strokeRect(-sw / 2, -sh / 2, sw, sh);
-  st.forEach((l, i) => text(l, 0, -sh / 2 + 44 + i * 36, `900 30px ${SANS}`, d.won ? GREEN : RED, 'center'));
-  c.restore();
-
-  // Footer
-  c.fillStyle = MANILA;
-  c.fillRect(0, H - 62, W, 62);
-  text('Can you outperform me?', M, H - 21, `900 28px ${SANS}`, INK);
-  const us = fit(c, shortUrl, `700 $px ${SANS}`, 25, 500);
-  text(shortUrl, W - M, H - 22, `700 ${us}px ${SANS}`, INK, 'right');
+    if (im) c.drawImage(im, M + i * 68, 1192, 48, 48);
+  });
+  rule(1262);
+  text('Can you outperform me?', M, 1312, 600, 28);
+  text(shortUrl, W - M, 1312, 400, fit(c, shortUrl, `400 $px ${FONT}`, 26, 500), 'right', 0);
 }
 
 // Keeps one rendered card ready to go: browsers only allow share and copy straight from a tap, so nothing can be drawn at that point.
 export class ReviewCard {
-  constructor(g, kind) {
+  constructor(g, kind, photo) {
+    this.photo = photo;
     this.d = buildReview(g, kind);
     this.canvas = document.createElement('canvas');
     this.src = '';
@@ -213,7 +132,7 @@ export class ReviewCard {
   }
 
   render(name) {
-    drawReview(this.canvas, this.d, name);
+    drawReview(this.canvas, this.d, name, this.photo);
     this.src = this.canvas.toDataURL('image/png');
     // Decoded right here rather than with toBlob, which finishes later and could miss a quick tap.
     const bytes = Uint8Array.from(atob(this.src.split(',')[1]), (ch) => ch.charCodeAt(0));

@@ -1,3 +1,4 @@
+import { C } from './palette.js';
 
 export const SKILLS = [
   { id: 'dash', name: 'Out of Office', short: 'Dash and vanish', icon: 'suitcase', key: 'J', code: 'KeyJ', alt: 'Space', cd: 4 },
@@ -16,11 +17,11 @@ export const ATTACKS = [
 
 // Floating text shown over the player when a skill goes off.
 const CALLOUT = {
-  dash: 'OUT OF OFFICE',
-  shield: 'CALENDAR BLOCKED',
-  delegate: 'DELEGATED',
-  blast: 'SYNERGY!',
-  pause: 'LET US TAKE THIS OFFLINE',
+  dash: 'Out of office',
+  shield: 'Calendar blocked',
+  delegate: 'Delegated',
+  blast: 'Synergy',
+  pause: 'Let us take this offline',
 };
 
 export class Skills {
@@ -44,7 +45,7 @@ export class Skills {
   update(dt) {
     const g = this.g;
     const audited = g.enemies.some((e) => e.cfg.audits && !e.ally && !e.dead && e.pos.distanceTo(g.player.pos) < e.cfg.audits);
-    if (audited) g.player.tellOnce('audit', 'AUDIT: SKILLS PAUSED');
+    if (audited) g.player.tellOnce('audit', 'Audit: skills paused');
     for (const s of SKILLS) {
       if (this.cds[s.id] > 0 && !audited) this.cds[s.id] -= dt;
       if (this.noteT[s.id] > 0) this.noteT[s.id] -= dt;
@@ -102,7 +103,7 @@ export class Skills {
     } else if (s.id === 'shield') {
       p.shieldT = 4;
     } else if (s.id === 'blast') {
-      g.combat.blast(p.pos, 9, 45, 0x4cc9f0);
+      g.combat.blast(p.pos, 9, 45, C.you);
     } else if (s.id === 'pause') {
       this.pauseT = 5;
     }

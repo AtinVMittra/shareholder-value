@@ -64,22 +64,22 @@ export const Q = {
     'This is not a layoff. It is a talent rebalancing.',
   ],
   cvoPhases: [
-    { title: 'AI-FIRST PIVOT' },
-    { title: 'RETURN-TO-OFFICE MANDATE' },
-    { title: 'SYNERGY OVERDRIVE' },
+    { title: 'AI-first pivot' },
+    { title: 'Return-to-office mandate' },
+    { title: 'Synergy overdrive' },
   ],
   ally: ['On it!', 'Happy to take that off your plate.', 'I will circle back with myself.'],
 };
 
 export const POSTERS = [
-  ['WE ARE A', 'FAMILY', '(terms apply)'],
-  ['MOVE FAST', 'AND FILE', 'TICKETS'],
-  ['SYNERGY'],
-  ['AI-FIRST', 'HUMANS', 'SECOND'],
-  ['DO MORE', 'WITH LESS'],
-  ['THIS MEETING', 'IS A', 'SAFE SPACE'],
-  ['HUSTLE', 'MINDFULLY'],
-  ['FAIL FAST', '(not you)'],
+  ['We are a family.', 'Terms apply.'],
+  ['Move fast and', 'file tickets.'],
+  ['You are here', 'because you are here.'],
+  ['Humans second.'],
+  ['The work', 'enjoys you too.'],
+  ['This meeting is', 'a safe space.'],
+  ['Hustle mindfully.'],
+  ['Every ticket', 'is special.'],
 ];
 
 export const ROOM_NAMES = ['Synergy', 'Alignment', 'Circle Back', 'Deep Dive'];

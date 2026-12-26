@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { C } from './palette.js';
 
 export const rand = (a, b) => a + Math.random() * (b - a);
 export const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -18,7 +19,7 @@ export function fmtSV(m) {
   return m >= 1000 ? `$${(m / 1000).toFixed(2)}B` : `$${m.toFixed(1)}M`;
 }
 
-export const FONT = { print: "'Libre Franklin Variable', 'Franklin Gothic Medium', Arial, sans-serif", type: "'Courier Prime', 'Courier New', monospace", hand: "'Reenie Beanie', 'Comic Sans MS', cursive" };
+export const FONT = "'Libre Franklin Variable', 'Franklin Gothic Medium', Arial, sans-serif";
 
 const geoCache = new Map();
 export function boxGeo(w, h, d) {
@@ -27,57 +28,36 @@ export function boxGeo(w, h, d) {
   return geoCache.get(k);
 }
 
-// An office door sign that always faces the camera.
-export function makeLabel(text, { font = 46, color = '#17191e', bg = '#f7f6f1', scale = 1 } = {}) {
-  const c = document.createElement('canvas');
-  const ctx = c.getContext('2d');
-  const f = `800 ${font}px ${FONT.print}`;
+// An office sign that always faces the camera.
+export function makeLabel(text, scale = 0.7) {
+  const c = document.createElement('canvas'), ctx = c.getContext('2d'), f = `600 60px ${FONT}`;
   ctx.font = f;
-  const w = Math.ceil(ctx.measureText(text).width) + 52;
-  const h = font + 30;
-  c.width = w;
-  c.height = h;
+  const w = (c.width = Math.ceil(ctx.measureText(text).width) + 56), h = (c.height = 96);
   ctx.font = f;
-  ctx.fillStyle = bg;
+  ctx.fillStyle = '#f7f5ee';
   ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 5;
-  ctx.strokeRect(6, 6, w - 12, h - 12);
-  ctx.fillStyle = color;
+  ctx.fillStyle = '#17201e';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
-  ctx.fillText(text, w / 2, h / 2 + 2);
+  ctx.fillText(text, w / 2, h / 2 + 3);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
   s.scale.set((w / h) * scale, scale, 1);
   return s;
 }
 
-// A flat motivational poster with centered lines of text.
-export function makePoster(lines, w, h, bg, fg) {
+// A framed motivational print: a few calm words, bottom left, and a great deal of nothing.
+export function makePoster(lines, w, h) {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = Math.round((512 * h) / w);
   const ctx = c.getContext('2d');
-  ctx.fillStyle = bg;
+  ctx.fillStyle = '#f7f5ee';
   ctx.fillRect(0, 0, c.width, c.height);
-  ctx.strokeStyle = fg;
-  ctx.lineWidth = 10;
-  ctx.strokeRect(14, 14, c.width - 28, c.height - 28);
-  ctx.fillStyle = fg;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const size = Math.min(84, (c.height - 80) / lines.length);
-  lines.forEach((ln, i) => {
-    let fs = size;
-    ctx.font = `900 ${fs}px ${FONT.print}`;
-    while (ctx.measureText(ln).width > c.width - 70 && fs > 12) {
-      fs -= 4;
-      ctx.font = `900 ${fs}px ${FONT.print}`;
-    }
-    ctx.fillText(ln, c.width / 2, c.height / 2 + (i - (lines.length - 1) / 2) * size * 1.05);
-  });
+  ctx.fillStyle = '#17201e';
+  ctx.font = `600 54px ${FONT}`;
+  lines.forEach((ln, i) => ctx.fillText(ln, 34, c.height - 40 - (lines.length - 1 - i) * 60));
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
@@ -118,9 +98,9 @@ export function pointBlocked(x, z, colliders, margin = 0, ignoreLow = false) {
   return false;
 }
 
-// Blocky low-poly person. Faces +Z. Limbs hang from pivots so they can swing.
+// Blocky low-poly person, told apart by shape and what they carry rather than by colour. Faces +Z. Limbs hang from pivots so they can swing.
 export function makeHumanoid({
-  shirt = 0x3366cc, pants = 0x333842, skin = 0xf1c27d, hair = 0x2b1d0e, scale = 1, tie = null, prop = null,
+  shirt = C.suit, pants = shirt, skin = 0xf1c27d, hair = 0x141a19, scale = 1, wide = 1, collar = false, wear = [],
 } = {}) {
   const g = new THREE.Group();
   const mats = [];
@@ -153,9 +133,15 @@ export function makeHumanoid({
   const legR = limb(0.22, 0.85, mP, 0.85, 0.32);
   const armL = limb(-0.6, 1.7, mS, 0.8, 0.24);
   const armR = limb(0.6, 1.7, mS, 0.8, 0.24);
-  if (tie != null) mk(0.14, 0.6, 0.06, mat(tie), 0, 1.4, 0.27);
-  if (prop) mk(prop.w, prop.h, prop.d, mat(prop.color), 0, -0.8, 0.2, armR);
-  g.scale.setScalar(scale);
+  if (collar) {
+    mk(0.24, 0.42, 0.04, mat(C.white), 0, 1.53, 0.26);
+    mk(0.08, 0.5, 0.05, mat(C.suit), 0, 1.47, 0.28);
+  }
+  // Whatever they carry or wear: [width, height, depth, colour, x, y, z, in the hand?, glowing?]
+  for (const [w, h, d, color, x, y, z, held, glow] of wear) {
+    mk(w, h, d, glow ? new THREE.MeshBasicMaterial({ color }) : mat(color), x, y, z, held ? armR : g);
+  }
+  g.scale.set(scale * wide, scale, scale);
   return { group: g, mats, parts: { legL, legR, armL, armR } };
 }
 
@@ -179,20 +165,20 @@ export function makeHat(id) {
     return m;
   };
   if (id === 'beanie') {
-    mk(new THREE.BoxGeometry(0.66, 0.2, 0.66), 0xe8483b, 0, 0.1, 0);
-    mk(new THREE.BoxGeometry(0.42, 0.16, 0.42), 0xffc629, 0, 0.28, 0);
-    mk(new THREE.BoxGeometry(0.06, 0.2, 0.06), 0x17191e, 0, 0.44, 0);
-    g.userData.spin = mk(new THREE.BoxGeometry(0.9, 0.04, 0.16), 0x57a5e0, 0, 0.54, 0);
+    mk(new THREE.BoxGeometry(0.66, 0.2, 0.66), C.you, 0, 0.1, 0);
+    mk(new THREE.BoxGeometry(0.42, 0.16, 0.42), C.white, 0, 0.28, 0);
+    mk(new THREE.BoxGeometry(0.06, 0.2, 0.06), C.suit, 0, 0.44, 0);
+    g.userData.spin = mk(new THREE.BoxGeometry(0.9, 0.04, 0.16), C.white, 0, 0.54, 0);
   } else if (id === 'party') {
-    mk(new THREE.ConeGeometry(0.34, 0.8, 7), 0xf28fb0, 0, 0.4, 0);
-    mk(new THREE.BoxGeometry(0.18, 0.18, 0.18), 0xffc629, 0, 0.84, 0);
+    mk(new THREE.ConeGeometry(0.34, 0.8, 7), C.white, 0, 0.4, 0);
+    mk(new THREE.BoxGeometry(0.18, 0.18, 0.18), C.white, 0, 0.84, 0);
   } else if (id === 'cone') {
-    mk(new THREE.BoxGeometry(0.86, 0.08, 0.86), 0xf26a21, 0, 0.04, 0);
-    mk(new THREE.CylinderGeometry(0.1, 0.34, 0.8, 8), 0xf26a21, 0, 0.46, 0);
-    mk(new THREE.CylinderGeometry(0.19, 0.25, 0.18, 8), 0xffffff, 0, 0.5, 0);
+    mk(new THREE.BoxGeometry(0.86, 0.08, 0.86), C.you, 0, 0.04, 0);
+    mk(new THREE.CylinderGeometry(0.1, 0.34, 0.8, 8), C.you, 0, 0.46, 0);
+    mk(new THREE.CylinderGeometry(0.19, 0.25, 0.18, 8), C.white, 0, 0.5, 0);
   } else if (id === 'crown') {
-    mk(new THREE.BoxGeometry(0.7, 0.2, 0.7), 0xffc629, 0, 0.1, 0);
-    for (const [x, z] of [[-0.28, -0.28], [0.28, -0.28], [-0.28, 0.28], [0.28, 0.28]]) mk(new THREE.BoxGeometry(0.14, 0.24, 0.14), 0xffc629, x, 0.3, z);
+    mk(new THREE.BoxGeometry(0.7, 0.2, 0.7), C.white, 0, 0.1, 0);
+    for (const [x, z] of [[-0.28, -0.28], [0.28, -0.28], [-0.28, 0.28], [0.28, 0.28]]) mk(new THREE.BoxGeometry(0.14, 0.24, 0.14), C.white, x, 0.3, z);
   }
   g.position.y = 2.46;
   return g;

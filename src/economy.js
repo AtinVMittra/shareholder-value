@@ -1,5 +1,6 @@
+import { C } from './palette.js';
 import * as THREE from 'three';
-import { fmtSV, pick } from './util.js';
+import { fmtSV } from './util.js';
 import { zoneAt } from './world/office.js';
 import { RANKS } from './data/quips.js';
 
@@ -8,7 +9,7 @@ const EXTENSION = 30; // seconds added by each promotion
 const NEXT_QUARTER_SECONDS = 4 * 60;
 const BASE_PAY = 0.4; // tuned with bots so $1B takes most of a quarter
 export const COMBO_MAX = 20; // points of Synergy that count, 10% each
-const COMBO_CALLS = { 10: 'LEVERAGED', 20: 'PEAK SYNERGY' };
+const COMBO_CALLS = { 10: 'Leveraged', 20: 'Peak synergy' };
 export const QUARTERS = ['Q4', 'Q1', 'Q2', 'Q3'];
 const MAX_TICKET_MESHES = 28;
 
@@ -33,15 +34,10 @@ export class Economy {
     this.bestCombo = 0;
     this.marks = []; // Burnout at each promotion, for the Daily Standup result
     this.history = [0];
-    this.log = [0]; // the whole run at a coarser scale, for the Performance Review chart
-    this.logT = 0;
-    this.logStep = 1;
     this.histT = 0;
     this.tickets = [];
     this.ticketGeo = new THREE.BoxGeometry(0.7, 0.9, 0.06);
-    this.ticketMats = [0xffd60a, 0xff8fab, 0x80ed99, 0x4cc9f0].map(
-      (c) => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.35 })
-    );
+    this.ticketMat = new THREE.MeshLambertMaterial({ color: C.white, emissive: 0x77756e });
     this.addBacklog(5);
   }
 
@@ -108,7 +104,7 @@ export class Economy {
     this.timeLeft = NEXT_QUARTER_SECONDS;
     g.player.heal(60);
     g.spawn('reorg', 15, -20);
-    g.perks.offer({ kicker: `${this.quarterName()} KICKOFF`, title: `Reach ${fmtSV(this.target)}` });
+    g.perks.offer({ kicker: `${this.quarterName()} starts now`, title: `Reach ${fmtSV(this.target)}` });
   }
 
   quarterName() {
@@ -129,7 +125,7 @@ export class Economy {
   spawnTicket() {
     const p = this.g.player.pos;
     const pt = this.g.world.randomFreePoint(zoneAt(p.x, p.z), 1, () => this.g.run.rand('tickets'));
-    const mesh = new THREE.Mesh(this.ticketGeo, pick(this.ticketMats));
+    const mesh = new THREE.Mesh(this.ticketGeo, this.ticketMat);
     mesh.position.set(pt.x, 1.1, pt.z);
     this.g.scene.add(mesh);
     this.tickets.push({ mesh, x: pt.x, z: pt.z, t: Math.random() * 6 });
@@ -150,13 +146,13 @@ export class Economy {
     this.marks.push(Math.round(g.player.burnout));
     g.perks.onPromotion();
     g.audio.sfx('promo');
-    g.hud.callout('PROMOTED');
+    g.hud.callout('Promoted');
     if (this.rank < RANKS.length - 1) {
       this.timeLeft += EXTENSION;
       g.hud.clockNote(`+${EXTENSION}s`);
     }
     // The first and third promotions teach a skill, the others give a perk.
-    g.perks.offer({ kicker: 'PROMOTED', title: r.title, skill: this.rank === 1 || this.rank === 3 });
+    g.perks.offer({ kicker: 'Promoted to', title: r.title, skill: this.rank === 1 || this.rank === 3 });
     g.world.unlock(this.rank);
     if (this.rank === 1) g.spawn('reorg', 15, -20);
     if (this.rank === 3) g.spawn('legacy', 45, 22);
@@ -167,7 +163,7 @@ export class Economy {
     this.frozen = true;
     this.g.spawn('cvo', 50, -20);
     this.g.player.heal(100); // a clean slate for the hardest fight
-    this.g.hud.callout('EARNINGS CALL');
+    this.g.hud.callout('Earnings call');
   }
 
   closeTicket(i) {
@@ -202,16 +198,6 @@ export class Economy {
       this.histT = 0;
       this.history.push(this.sv);
       if (this.history.length > 90) this.history.shift();
-    }
-    this.logT += dt;
-    if (this.logT >= this.logStep) {
-      this.logT = 0;
-      this.log.push(this.sv);
-      // Long run: keep every other point and sample half as often from here on.
-      if (this.log.length > 240) {
-        this.log = this.log.filter((_, i) => i % 2 === 0);
-        this.logStep *= 2;
-      }
     }
     if (this.tickets.length < Math.min(this.backlog, MAX_TICKET_MESHES)) this.spawnTicket();
     for (let i = this.tickets.length - 1; i >= 0; i--) {

@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { makeHumanoid, animateWalk, resolveCircle, pick, rand } from '../util.js';
 import { zoneAt, navDoor } from '../world/office.js';
 import { Q } from '../data/quips.js';
+import { C } from '../palette.js';
 
-const ALLY_TINT = 0x1d9a4a;
+const ALLY_TINT = 0x8a1c0d; // whoever works for you turns red
 
 // One stakeholder. Behaviour differences come from the config object (see types.js and boss.js).
 export class Enemy {
@@ -19,7 +20,7 @@ export class Enemy {
     this.group = built.group;
     this.mats = built.mats;
     this.parts = built.parts;
-    this.baseScale = this.group.scale.x;
+    this.baseScale = this.group.scale.clone();
     this.squash = 0;
     this.group.position.copy(this.pos);
     g.scene.add(this.group);
@@ -49,12 +50,12 @@ export class Enemy {
     this.ally = true;
     this.allyT = seconds;
     for (const m of this.mats) m.emissive.setHex(ALLY_TINT);
-    // A spinning green ring under their feet marks them as yours.
-    this.allyRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.08, 4, 18), new THREE.MeshBasicMaterial({ color: 0x35e07a }));
+    // A spinning ring under their feet marks them as yours.
+    this.allyRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.08, 4, 18), new THREE.MeshBasicMaterial({ color: C.you }));
     this.allyRing.rotation.x = Math.PI / 2;
     this.allyRing.position.y = 0.15;
     this.group.add(this.allyRing);
-    this.g.hud.float(this.pos, 'ALLY', 'good');
+    this.g.hud.float(this.pos, 'On your team', 'good');
     this.say(pick(Q.ally));
   }
 
@@ -232,7 +233,7 @@ export class Enemy {
     if (this.squash > 0) {
       this.squash = Math.max(0, this.squash - dt * 6);
       const s = this.baseScale;
-      this.group.scale.set(s * (1 + this.squash * 0.25), s * (1 - this.squash * 0.3), s * (1 + this.squash * 0.25));
+      this.group.scale.set(s.x * (1 + this.squash * 0.25), s.y * (1 - this.squash * 0.3), s.z * (1 + this.squash * 0.25));
     }
   }
 }

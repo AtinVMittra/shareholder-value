@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { fmtSV } from './util.js';
 import { zoneAt } from './world/office.js';
-import { RANKS } from './data/quips.js';
+import { CARPET } from './palette.js';
 import { SKILLS, ATTACKS } from './skills.js';
 import { Screens, esc } from './screens.js';
 import { icon } from './icons.js';
@@ -16,20 +16,14 @@ export class Hud extends Screens {
     this.floats = [];
     const ui = document.getElementById('ui');
     ui.innerHTML = `
-      <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="ink" x="-5%" y="-5%" width="110%" height="110%">
-        <feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.500" result="d"/>
-        <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="1" seed="9"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -9 6.600"/><feComposite in="d" operator="in"/></filter></svg>
       <div id="hud" class="hidden">
         <div id="singe"></div>
         <div id="badge">
-          <div class="b-top">
-            <div class="b-you"><div class="rank" id="h-rank"></div><div class="sv" id="h-sv"></div></div>
-            <div class="b-clock"><div class="q" id="h-q"></div><div class="timer" id="h-timer"></div></div>
-            <div class="b-tray"><div class="small">Backlog</div><div class="backlog" id="h-backlog"></div></div>
-          </div>
-          <div class="meter"><span id="h-goal"></span><div class="bar" id="h-bar"><div id="h-promo"></div></div></div>
-          <div class="meter"><span>Burnout</span><div class="candle"><div class="wax" id="h-burn"><i></i><i></i></div></div></div>
-          <div id="h-obj"></div><div id="h-way">➜</div>
+          <div><div class="sv" id="h-sv"></div>
+            <div class="meter"><div class="bar"><div id="h-promo"></div></div><span id="h-goal"></span></div>
+            <div class="meter"><div class="bar burn"><div id="h-burn"></div></div><span id="h-burnt">Burnout</span></div></div>
+          <div class="b-clock"><div class="timer" id="h-timer"></div><div id="h-obj"></div><div id="h-way">➜</div></div>
+          <div class="backlog" id="h-backlog"></div>
         </div>
         <div id="combo"><b></b><span></span><div class="bar"><div></div></div></div>
         <div id="callout"></div>
@@ -42,7 +36,7 @@ export class Hud extends Screens {
         <div id="layer"></div>
         <div id="jolt"></div>
       </div>
-      <div id="screen"></div>`;
+      <div id="screen"></div><div id="lift"><i></i><i></i></div>`;
     const cache = {};
     this.el = (id) => (cache[id]?.isConnected ? cache[id] : (cache[id] = document.getElementById(id)));
     this.hud = this.el('hud');
@@ -107,12 +101,15 @@ export class Hud extends Screens {
     el.classList.add(cls);
   }
 
-  // A big rubber stamp over the action.
+  // A few large words over the action.
   callout(text) {
-    const el = this.el('callout');
-    el.textContent = text;
-    el.style.setProperty('--r', `${(Math.random() * 10 - 7).toFixed(1)}deg`);
-    this.replay(el);
+    this.el('callout').textContent = text;
+    this.replay(this.el('callout'));
+  }
+
+  // Every run starts by stepping out of the lift.
+  openDoors() {
+    this.replay(this.el('lift'));
   }
 
   clockNote(text) {
@@ -167,17 +164,15 @@ export class Hud extends Screens {
   update(dt) {
     const g = this.g, eco = g.economy, p = g.player;
     const next = eco.next();
-    this.el('h-rank').textContent = RANKS[eco.rank].title;
     this.el('h-sv').textContent = fmtSV(eco.sv);
     // The top bar is the money, until a boss turns up and it becomes their health.
     const boss = g.enemies.find((e) => e.cfg.boss && e.awake && !e.dead);
     const full = boss ? boss.hp / boss.maxHp : next ? (eco.sv - next.from) / (next.at - next.from) : 1;
-    this.el('h-goal').textContent = boss ? 'Boss' : next ? `To ${fmtSV(next.at).replace(/\.0+(?=\D)/, '')}` : 'Boss';
+    this.el('h-goal').textContent = boss ? 'Boss' : next ? `Next: ${next.title}` : '';
+    this.el('h-goal').classList.toggle('on', !!boss || (!!next && full > 0.8)); // only worth saying when you are close
     this.el('h-promo').style.width = `${Math.max(0, Math.min(1, full)) * 100}%`;
-    this.el('h-bar').classList.toggle('boss', !!boss || !next);
     const t = Math.ceil(eco.timeLeft);
-    this.el('h-q').textContent = eco.frozen ? 'Earnings call' : `${eco.quarterName()} ends in`;
-    this.el('h-timer').textContent = eco.frozen ? 'LIVE' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+    this.el('h-timer').textContent = eco.frozen ? 'Earnings call' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
     this.el('h-timer').classList.toggle('warn', !eco.frozen && t <= 45);
     const rival = g.run.rival;
     this.el('h-obj').textContent = eco.frozen ? (boss ? '' : 'Go to the Executive Floor')
@@ -192,12 +187,19 @@ export class Hud extends Screens {
     }
     if (rival && !this.passed && eco.sv > rival.score && !eco.quarter) {
       this.passed = true;
-      this.callout(`AHEAD OF ${rival.name.toUpperCase()}`);
+      this.callout(`Ahead of ${rival.name}`);
     }
-    this.el('h-backlog').textContent = eco.backlog;
-    this.el('h-burn').style.width = `${100 - p.burnout}%`;
-    this.el('h-burn').classList.toggle('hot', p.burnout > 65);
-    this.el('singe').style.opacity = Math.max(0, (p.burnout - 65) / 35); // the edges of the screen warn you too
+    this.el('h-backlog').textContent = `${eco.backlog} ticket${eco.backlog === 1 ? '' : 's'}`;
+    this.el('h-burn').style.width = `${p.burnout}%`;
+    this.el('h-burnt').classList.toggle('on', p.burnout > 40);
+    this.el('singe').style.setProperty('--w', `${(Math.max(0, p.burnout - 65) / 35) * 14}px`); // the edges of the screen warn you too
+
+    // The words and lines over the game take their colour from the carpet of the room you are in.
+    if (g.zone && g.zone !== this.inZone) {
+      this.inZone = g.zone;
+      this.hud.style.setProperty('--carpet', CARPET[g.zone.id].css);
+      this.hud.style.setProperty('--fg', CARPET[g.zone.id].ink);
+    }
 
     // Synergy
     const combo = this.el('combo');
@@ -227,14 +229,14 @@ export class Hud extends Screens {
         k = g.skills.cds[id] / g.perks.cooldown(SKILLS.find((s) => s.id === id).cd);
       }
       if (el.classList.contains('basic')) el.classList.toggle('sel', g.input.attacks.at(-1) === id);
-      el.firstChild.style.height = `${Math.max(0, Math.min(1, k)) * 100}%`;
+      el.firstChild.style.setProperty('--cd', `${Math.max(0, Math.min(1, k)) * 100}%`);
     });
     const skillBtn = this.el('selbtn'), ready = SKILLS.some((s) => g.skills.unlocked.has(s.id) && !(g.skills.cds[s.id] > 0));
     skillBtn.style.display = g.skills.unlocked.size ? '' : 'none'; // phones: only there once you have a skill
     skillBtn.classList.toggle('cooling', !ready);
     this.nudge(dt, ready, skillBtn);
 
-    // Strategic Pause: tint the screen and count it down.
+    // Strategic Pause: bleach the screen and count it down.
     const pausing = g.skills.pauseT > 0;
     this.el('pausefx').classList.toggle('on', pausing);
     if (pausing) this.el('pausefx-t').textContent = `Strategic pause ${Math.ceil(g.skills.pauseT)}s`;
