@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { C } from './palette.js';
-import { pointBlocked } from './util.js';
+import { makeLabel, pick, pointBlocked } from './util.js';
+import { Q } from './data/quips.js';
 
 // Attacks, projectiles, floor hazards and short-lived visual effects.
 export class Combat {
@@ -34,6 +35,14 @@ export class Combat {
       e.damage(dmg, dir, kb);
       hits++;
     }
+    // Punch written feedback and it goes back where it came from, with an answer on it.
+    for (const pr of this.projs) {
+      if (!pr.note || pr.friendly) continue;
+      const dx = pr.mesh.position.x - origin.x, dz = pr.mesh.position.z - origin.z;
+      if (Math.abs(dx) > pr.hw + range * 0.6 || Math.abs(dz) > range + 0.6 || dx * dir.x + dz * dir.z < -1.4) continue;
+      this.sendBack(pr, dmg * 1.6);
+      hits++;
+    }
     const m = new THREE.Mesh(this.arcGeo, new THREE.MeshBasicMaterial({ color: C.you, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
     m.position.set(origin.x, 1.1, origin.z);
     const reach = range / 3.4; // the arc is drawn for the standard reach
@@ -53,6 +62,69 @@ export class Combat {
     if (mail) mesh.rotation.y = Math.atan2(dir.x, dir.z);
     this.g.scene.add(mesh);
     this.projs.push({ mesh, vx: dir.x * speed, vz: dir.z * speed, dmg, friendly, life, effect, splash, r: size * 0.6, mail, src, bounce, skip });
+  }
+
+  // --- Performance reviews ---
+  // A piece of feedback, in writing. `hw` is half its width.
+  note({ x, z, vx, vz, text, dmg, src }) {
+    const mesh = makeLabel(text, 1);
+    mesh.position.set(x, 1.5, z);
+    mesh.material.depthTest = false; // furniture never hides a word
+    mesh.renderOrder = 5;
+    this.g.scene.add(mesh);
+    this.projs.push({ mesh, vx, vz, dmg, friendly: false, life: 5, r: 0.5, hw: mesh.scale.x / 2, src, note: true });
+  }
+
+  sendBack(pr, dmg) {
+    const g = this.g, boss = g.meeting?.boss, { x, y, z } = pr.mesh.position;
+    if (!boss) return;
+    g.scene.remove(pr.mesh);
+    this.drained(pr.mesh);
+    pr.mesh = makeLabel(pick(Q.replies), 1, '#d93a22', '#ffffff');
+    pr.mesh.position.set(x, y, z);
+    g.scene.add(pr.mesh);
+    const dx = boss.pos.x - x, dz = boss.pos.z - z, l = Math.hypot(dx, dz) || 1;
+    Object.assign(pr, { friendly: true, dmg, vx: (dx / l) * 24, vz: (dz / l) * 24, life: 2, hw: 0.6 });
+    g.stats.answered = (g.stats.answered || 0) + 1;
+    g.audio.sfx('stamp');
+    g.hitStop = Math.max(g.hitStop, 0.05);
+  }
+
+  drained(mesh) {
+    mesh.material.map?.dispose();
+    mesh.material.dispose();
+  }
+
+  // A dark circle fills up on the floor, then lands.
+  drop({ x, z, r, delay, dmg, src }) {
+    const p = this.g.player;
+    const rim = new THREE.Mesh(this.puddleGeo, new THREE.MeshBasicMaterial({ color: C.suit, transparent: true, opacity: 0.22, depthWrite: false }));
+    rim.scale.set(r, 1, r);
+    rim.position.set(x, 0.04, z);
+    const fill = new THREE.Mesh(this.puddleGeo, new THREE.MeshBasicMaterial({ color: C.suit, transparent: true, opacity: 0.6, depthWrite: false }));
+    fill.position.set(x, 0.06, z);
+    this.g.scene.add(rim, fill);
+    this.fx.push({ mesh: rim, t: 0, dur: delay, step: () => {} });
+    this.fx.push({ mesh: fill, t: 0, dur: delay, hostile: true, step: (k) => {
+      fill.scale.set(r * k, 1, r * k);
+      if (k < 1) return;
+      this.ring({ x, z }, r * 1.2, C.white, 0.25);
+      if (Math.hypot(p.pos.x - x, p.pos.z - z) < r + 0.2) p.hurt(dmg, null, src);
+    } });
+  }
+
+  // Something solid flies off and lands on the floor.
+  toss(m, turn) {
+    const a = turn * Math.PI * 2;
+    this.g.scene.add(m);
+    this.sheets.push({ m, vx: Math.cos(a) * 5, vz: Math.sin(a) * 5, vy: 7, spin: 6, t: -9, heavy: true });
+  }
+
+  // Everything in the air and on the floor goes.
+  clear() {
+    for (const list of [this.projs, this.fx, this.puddles]) for (let i = list.length - 1; i >= 0; i--) this.kill(list, i);
+    for (const s of this.sheets) this.g.scene.remove(s.m);
+    this.sheets = [];
   }
 
   // A shockwave that damages and knocks back everyone within `radius`.
@@ -115,7 +187,8 @@ export class Combat {
   kill(list, i) {
     const o = list[i];
     this.g.scene.remove(o.mesh);
-    o.mesh.material.dispose();
+    if (o.note) this.drained(o.mesh);
+    else o.mesh.material.dispose();
     list.splice(i, 1);
   }
 
@@ -127,13 +200,20 @@ export class Combat {
       const step = pr.friendly ? dt : edt;
       pr.mesh.position.x += pr.vx * step;
       pr.mesh.position.z += pr.vz * step;
-      if (!pr.mail) {
+      if (!pr.mail && !pr.note) {
         pr.mesh.rotation.x += step * 6;
         pr.mesh.rotation.y += step * 4;
       }
       pr.life -= step;
       const x = pr.mesh.position.x, z = pr.mesh.position.z;
       let hit = pr.life <= 0 || pointBlocked(x, z, g.world.colliders, 0, true);
+      // An email and a piece of feedback cancel each other out.
+      const met = !hit && pr.mail && this.projs.find((o) => o.note && !o.friendly && o.life > 0 && Math.abs(o.mesh.position.x - x) < o.hw + 0.3 && Math.abs(o.mesh.position.z - z) < 0.9);
+      if (met) {
+        met.life = pr.life = 0;
+        this.papers(pr.mesh.position, 2);
+        hit = true;
+      }
       if (!hit && pr.friendly) {
         for (const e of g.enemies) {
           if (e.ally || e.dead || pr.skip?.includes(e)) continue;
@@ -146,7 +226,7 @@ export class Combat {
             break;
           }
         }
-      } else if (!hit && p.invisT <= 0 && Math.hypot(p.pos.x - x, p.pos.z - z) < p.radius + pr.r) {
+      } else if (!hit && p.invisT <= 0 && (pr.note ? Math.abs(p.pos.x - x) < pr.hw + 0.25 && Math.abs(p.pos.z - z) < 0.85 : Math.hypot(p.pos.x - x, p.pos.z - z) < p.radius + pr.r)) {
         p.hurt(pr.dmg, pr.effect, pr.src);
         hit = true;
       }
@@ -165,7 +245,7 @@ export class Combat {
 
     for (let i = this.fx.length - 1; i >= 0; i--) {
       const f = this.fx[i];
-      f.t += dt;
+      f.t += f.hostile ? edt : dt;
       f.step(Math.min(1, f.t / f.dur));
       if (f.t >= f.dur) this.kill(this.fx, i);
     }
@@ -182,7 +262,7 @@ export class Combat {
         s.vz *= 1 - 1.5 * dt;
         s.m.rotation.x += s.spin * dt;
         s.m.rotation.z += s.spin * 0.6 * dt;
-      } else s.m.rotation.set(-Math.PI / 2, 0, s.m.rotation.z);
+      } else s.m.rotation.set(s.heavy ? 0 : -Math.PI / 2, 0, s.heavy ? 0 : s.m.rotation.z);
       if (s.t > 2.6) {
         g.scene.remove(s.m);
         this.sheets.splice(i, 1);

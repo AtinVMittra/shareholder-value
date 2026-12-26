@@ -3,56 +3,27 @@ import { makeLabel, makePoster, pointBlocked } from '../util.js';
 import { C, CARPET } from '../palette.js';
 import { POSTERS, ROOM_NAMES, RANKS } from '../data/quips.js';
 
-// The floor plan: five zones on one continuous floor. `rank` is the rank needed to enter.
+// Five floors, in the order you work your way up. They stand side by side, but the lift is the only way between them.
+// `start` is where the lift lets you out.
 export const ZONES = [
-  { id: 'pit', name: 'Open-Plan Pit', minX: -60, maxX: 0, minZ: -40, maxZ: 40, rank: 0 },
-  { id: 'meet', name: 'Meeting Room Corridor', minX: 0, maxX: 30, minZ: -40, maxZ: 0, rank: 1 },
-  { id: 'break', name: 'Break Room & Kombucha Bar', minX: 0, maxX: 30, minZ: 0, maxZ: 40, rank: 2 },
-  { id: 'server', name: 'Server Room', minX: 30, maxX: 60, minZ: 0, maxZ: 40, rank: 3 },
-  { id: 'exec', name: 'Executive Floor', minX: 30, maxX: 60, minZ: -40, maxZ: 0, rank: 5 },
+  { id: 'pit', name: 'Open-Plan Pit', minX: -60, maxX: 0, minZ: -40, maxZ: 40, start: [-30, 0] },
+  { id: 'meet', name: 'Meeting Room Corridor', minX: 0, maxX: 30, minZ: -40, maxZ: 0, start: [15, -20] },
+  { id: 'break', name: 'Break Room & Kombucha Bar', minX: 0, maxX: 30, minZ: 0, maxZ: 40, start: [14, 19] },
+  { id: 'server', name: 'Server Room', minX: 30, maxX: 60, minZ: 0, maxZ: 40, start: [45, 21] },
+  { id: 'exec', name: 'Executive Floor', minX: 30, maxX: 60, minZ: -40, maxZ: 0, start: [45, -18] },
 ];
 
-// Doorways between zones. Each starts blocked by a badge gate.
+// Doorways between them, each behind a badge gate for people above your grade.
 export const DOORS = [
   { a: 'pit', b: 'meet', x: 0, z: -20, rank: 1 },
   { a: 'pit', b: 'break', x: 0, z: 20, rank: 2 },
   { a: 'break', b: 'server', x: 30, z: 20, rank: 3 },
-  { a: 'meet', b: 'exec', x: 30, z: -20, rank: 5 },
+  { a: 'meet', b: 'exec', x: 30, z: -20, rank: 4 },
 ];
 
 export function zoneAt(x, z) {
   for (const zn of ZONES) if (x >= zn.minX && x < zn.maxX && z >= zn.minZ && z < zn.maxZ) return zn;
   return ZONES[0];
-}
-
-// Which doorway to walk to first when going from one zone to another.
-const navCache = new Map();
-export function navDoor(from, to) {
-  const key = from + '>' + to;
-  if (navCache.has(key)) return navCache.get(key);
-  const queue = [[from, null]];
-  const seen = new Set([from]);
-  let result = null;
-  while (queue.length) {
-    const [z, first] = queue.shift();
-    if (z === to) {
-      if (first) {
-        const zn = ZONES.find((q) => q.id === first.toward);
-        const sign = Math.sign((zn.minX + zn.maxX) / 2 - first.door.x);
-        result = { x: first.door.x + sign * 2.5, z: first.door.z };
-      }
-      break;
-    }
-    for (const d of DOORS) {
-      const n = d.a === z ? d.b : d.b === z ? d.a : null;
-      if (n && !seen.has(n)) {
-        seen.add(n);
-        queue.push([n, first || { door: d, toward: n }]);
-      }
-    }
-  }
-  navCache.set(key, result);
-  return result;
 }
 
 export function buildOffice(scene) {
@@ -95,16 +66,13 @@ export function buildOffice(scene) {
 
   // Badge gates
   const gateMat = new THREE.MeshLambertMaterial({ color: C.white, transparent: true, opacity: 0.4, depthWrite: false });
-  const gates = DOORS.map((d) => {
-    const mesh = box(0.5, 2.6, 5, gateMat, d.x, 1.3, d.z);
-    const collider = { minX: d.x - 0.4, maxX: d.x + 0.4, minZ: d.z - 2.6, maxZ: d.z + 2.6 };
-    colliders.push(collider);
-    const zn = ZONES.find((q) => q.id === d.b);
+  for (const d of DOORS) {
+    box(0.5, 2.6, 5, gateMat, d.x, 1.3, d.z);
+    colliders.push({ minX: d.x - 0.4, maxX: d.x + 0.4, minZ: d.z - 2.6, maxZ: d.z + 2.6 });
     const label = makeLabel(`${RANKS[d.rank].title}s only`, 0.8);
     label.position.set(d.x, 3.5, d.z);
     scene.add(label);
-    return { rank: d.rank, mesh, collider, label, zoneName: zn.name, open: false };
-  });
+  }
 
   // --- Open-Plan Pit: islands of four desks, far apart, on a great deal of carpet ---
   const mtx = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
@@ -282,19 +250,5 @@ export function buildOffice(scene) {
     return { x: p.x, z: p.z };
   }
 
-  // Open every gate the given rank has earned. Returns the names of newly opened zones.
-  function unlock(rank) {
-    const opened = [];
-    for (const g of gates) {
-      if (g.open || g.rank > rank) continue;
-      g.open = true;
-      scene.remove(g.mesh, g.label);
-      const i = colliders.indexOf(g.collider);
-      if (i >= 0) colliders.splice(i, 1);
-      opened.push(g.zoneName);
-    }
-    return opened;
-  }
-
-  return { colliders, gates, coffee, pto, leds, randomFreePoint, randomFreePointNear, unlock };
+  return { colliders, coffee, pto, leds, randomFreePoint, randomFreePointNear };
 }

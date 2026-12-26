@@ -24,6 +24,8 @@ export const FEEDBACK = [
   { when: (d) => d.killer === 'Process Owner', text: 'Passed away in an approval queue. The request is still pending.' },
   { when: (d) => d.killer === 'Meeting Magnet', text: 'Was pulled into a meeting and never came back. The meeting is still going.' },
   { when: (d) => d.killer === 'The Reorg Consultant', text: 'Was reorganized into a role that does not exist.' },
+  { when: (d) => d.killer === 'The Meeting Host', text: 'Is still in the meeting. We could not find a slot to tell them.' },
+  { when: (d) => d.killer === 'The Head of People', text: 'Did not survive the mandatory hug.' },
   { when: (d) => d.killer === 'The Legacy System', text: 'Touched the thing nobody is supposed to touch.' },
   { when: (d) => d.killer === 'The Chief Vision Officer', text: 'Challenged leadership’s vision. Leadership’s vision won.' },
   { when: (d) => d.killer === 'AI Agent', text: 'Replaced by the agent they were asked to train.' },

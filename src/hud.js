@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { fmtSV } from './util.js';
-import { zoneAt } from './world/office.js';
 import { CARPET } from './palette.js';
 import { SKILLS, ATTACKS } from './skills.js';
 import { Screens, esc } from './screens.js';
@@ -19,11 +18,11 @@ export class Hud extends Screens {
       <div id="hud" class="hidden">
         <div id="singe"></div>
         <div id="badge">
-          <div><div class="sv" id="h-sv"></div>
+          <div><div class="cap" id="h-cap"></div><div class="sv" id="h-sv"></div>
             <div class="meter"><div class="bar"><div id="h-promo"></div></div><span id="h-goal"></span></div>
-            <div class="meter"><div class="bar burn"><div id="h-burn"></div></div><span id="h-burnt">Burnout</span></div></div>
-          <div class="b-clock"><div class="timer" id="h-timer"></div><div id="h-obj"></div><div id="h-way">➜</div></div>
-          <div class="backlog" id="h-backlog"></div>
+            <div class="meter"><div class="bar burn"><div id="h-burn"></div></div><span id="h-burnt"></span></div></div>
+          <div class="b-clock"><div class="cap" id="h-q"></div><div class="timer" id="h-timer"></div><div id="h-obj"></div></div>
+          <div class="backlog"><div class="cap">Tickets</div><div id="h-backlog"></div></div>
         </div>
         <div id="combo"><b></b><span></span><div class="bar"><div></div></div></div>
         <div id="callout"></div>
@@ -36,7 +35,7 @@ export class Hud extends Screens {
         <div id="layer"></div>
         <div id="jolt"></div>
       </div>
-      <div id="screen"></div><div id="lift"><i></i><i></i></div>`;
+      <div id="screen"></div><div id="cine"><i></i><div><p></p><h1></h1></div><i></i></div><div id="lift"><i></i><i></i><div><b></b><span></span></div></div>`;
     const cache = {};
     this.el = (id) => (cache[id]?.isConnected ? cache[id] : (cache[id] = document.getElementById(id)));
     this.hud = this.el('hud');
@@ -107,9 +106,23 @@ export class Hud extends Screens {
     this.replay(this.el('callout'));
   }
 
-  // Every run starts by stepping out of the lift.
-  openDoors() {
+  // Every floor starts by stepping out of the lift. The doors say which one, and what is expected of you there.
+  openDoors(floor, goal) {
+    const [b, s] = this.el('lift').lastChild.children;
+    b.textContent = floor;
+    s.textContent = goal;
     this.replay(this.el('lift'));
+  }
+
+  // Black bars and a name while the camera does the talking. Pass null to end it.
+  cine(shot) {
+    const el = this.el('cine');
+    el.classList.toggle('on', !!shot);
+    if (!shot) return;
+    el.querySelector('p').textContent = shot.kicker;
+    el.querySelector('h1').textContent = shot.title;
+    el.style.setProperty('--late', `${(shot.late || 0.1) * shot.dur}s`);
+    this.replay(el, 'on');
   }
 
   clockNote(text) {
@@ -150,48 +163,39 @@ export class Hud extends Screens {
     this.floats.push({ el, x: pos.x + (Math.random() - 0.5), z: pos.z, y: 2.6, t: 0 });
   }
 
-  place(el, x, y, z) {
+  place(el, x, y, z, top = 0) {
     v.set(x, y, z).project(this.g.camera);
     if (v.z > 1) {
       el.style.display = 'none';
       return;
     }
     el.style.display = '';
-    el.style.transform = `translate(-50%,-100%) translate(${((v.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((-v.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px)`;
+    el.style.transform = `translate(-50%,-100%) translate(${((v.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${Math.max(top, (-v.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px)`;
   }
 
   // --- Every frame ---
   update(dt) {
     const g = this.g, eco = g.economy, p = g.player;
-    const next = eco.next();
-    this.el('h-sv').textContent = fmtSV(eco.sv);
-    // The top bar is the money, until a boss turns up and it becomes their health.
-    const boss = g.enemies.find((e) => e.cfg.boss && e.awake && !e.dead);
-    const full = boss ? boss.hp / boss.maxHp : next ? (eco.sv - next.from) / (next.at - next.from) : 1;
-    this.el('h-goal').textContent = boss ? 'Boss' : next ? `Next: ${next.title}` : '';
-    this.el('h-goal').classList.toggle('on', !!boss || (!!next && full > 0.8)); // only worth saying when you are close
+    const next = eco.next(), m = g.meeting, short = (n) => fmtSV(n).replace(/\.0+(?=[MB])/, '');
+    // On the floor the big number is what you have delivered. In a review it is how far you have talked them round.
+    this.hud.classList.toggle('in-review', !!m);
+    const full = m ? m.convinced() : (eco.sv - next.from) / (next.at - next.from);
+    this.el('h-cap').textContent = m ? m.boss?.cfg.name || '' : 'Shareholder value';
+    this.el('h-sv').textContent = m ? `${Math.round(full * 100)}%` : fmtSV(eco.sv);
+    this.el('h-goal').textContent = m ? 'Convinced' : `Review at ${short(next.at)}`;
     this.el('h-promo').style.width = `${Math.max(0, Math.min(1, full)) * 100}%`;
-    const t = Math.ceil(eco.timeLeft);
-    this.el('h-timer').textContent = eco.frozen ? 'Earnings call' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
-    this.el('h-timer').classList.toggle('warn', !eco.frozen && t <= 45);
-    const rival = g.run.rival;
-    this.el('h-obj').textContent = eco.frozen ? (boss ? '' : 'Go to the Executive Floor')
-      : rival ? `${rival.name}: ${rival.score.toLocaleString('en-US')}` : '';
-    // An arrow to the last boss, so nobody has to hunt for the Executive Floor.
-    const cvo = eco.frozen && !boss && g.enemies.find((e) => e.cfg.boss && !e.dead && !e.awake);
-    this.el('h-way').style.display = cvo ? 'block' : 'none';
-    if (cvo) {
-      const m = g.camera.matrixWorld.elements, dx = cvo.pos.x - p.pos.x, dz = cvo.pos.z - p.pos.z;
-      const right = dx * m[0] + dz * m[2], ahead = dx * -m[2] + dz * m[0]; // screen directions, on the floor
-      this.el('h-way').style.transform = `rotate(${Math.atan2(ahead, right)}rad)`;
-    }
+    const t = Math.ceil(eco.timeLeft), rival = g.run.rival;
+    this.el('h-q').textContent = `${eco.quarterName()} ends in`;
+    this.el('h-timer').textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+    this.el('h-timer').classList.toggle('warn', t <= 45);
+    this.el('h-obj').textContent = rival ? `${rival.name}: ${rival.score.toLocaleString('en-US')}` : '';
     if (rival && !this.passed && eco.sv > rival.score && !eco.quarter) {
       this.passed = true;
       this.callout(`Ahead of ${rival.name}`);
     }
-    this.el('h-backlog').textContent = `${eco.backlog} ticket${eco.backlog === 1 ? '' : 's'}`;
+    this.el('h-backlog').textContent = eco.backlog;
     this.el('h-burn').style.width = `${p.burnout}%`;
-    this.el('h-burnt').classList.toggle('on', p.burnout > 40);
+    this.el('h-burnt').textContent = p.burnout > 60 && !m && !g.run.policy?.noCoffee && !g.perks.has('handcuffs') ? 'Burnout: get coffee' : 'Burnout';
     this.el('singe').style.setProperty('--w', `${(Math.max(0, p.burnout - 65) / 35) * 14}px`); // the edges of the screen warn you too
 
     // The words and lines over the game take their colour from the carpet of the room you are in.
@@ -203,7 +207,7 @@ export class Hud extends Screens {
 
     // Synergy
     const combo = this.el('combo');
-    combo.classList.toggle('on', eco.combo >= 2);
+    combo.classList.toggle('on', eco.combo >= 2 && !m);
     if (eco.combo >= 2) {
       combo.children[0].textContent = `×${eco.comboMult().toFixed(1)}`;
       combo.children[1].textContent = 'Synergy';
@@ -247,7 +251,7 @@ export class Hud extends Screens {
       if (b.t <= 0 || b.obj.dead) {
         b.el.remove();
         this.bubbles.splice(i, 1);
-      } else this.place(b.el, b.obj.pos.x, b.h, b.obj.pos.z);
+      } else this.place(b.el, b.obj.pos.x, b.h, b.obj.pos.z, innerWidth > innerHeight ? 44 : 172); // never over the numbers at the top
     }
     for (let i = this.floats.length - 1; i >= 0; i--) {
       const f = this.floats[i];
@@ -270,22 +274,24 @@ export class Hud extends Screens {
     this.nudgeT = 0.25;
     const live = g.state === 'play' && g.time > 3 && !g.fan.isOpen;
     let want = null;
-    if (live && !p.mailed && p.shouldMail()) want = 'mail';
+    if (live && g.meeting && !g.stats.answered && g.combat.projs.some((o) => o.note && !o.friendly && o.mesh.position.distanceTo(p.pos) < 9)) want = 'answer';
+    else if (live && !p.mailed && p.shouldMail()) want = 'mail';
     else if (live && ready && !g.skills.used && p.pickTarget(9)) want = 'skill';
     if (want) [this.hint, this.hintHold] = [want, 6];
     else this.hintHold = Math.max(0, this.hintHold - 1); // linger, so it does not flicker
-    const done = this.hint === 'mail' ? p.mailed : g.skills.used;
+    const done = this.hint === 'answer' ? g.stats.answered || !g.meeting : this.hint === 'mail' ? p.mailed : g.skills.used;
     const on = !done && this.hintHold > 0 && !g.fan.isOpen ? this.hint : null;
     if (on === this.hintOn) return;
     this.hintOn = on;
     const first = SKILLS.find((s) => g.skills.unlocked.has(s.id));
     if (on) {
-      this.el('hint').innerHTML = on === 'mail' ? '<b>Too far to punch?</b> Send an email.'
+      this.el('hint').innerHTML = on === 'answer' ? '<b>Punch the feedback</b> to send it back.' : on === 'mail' ? '<b>Too far to punch?</b> Send an email.'
         : g.touch ? '<b>Hold Skills and slide</b> to use one' : `<b>Press ${first.key}</b> for ${first.name}, or hold E`;
     }
     this.el('hint').classList.toggle('on', !!on);
     this.el('mail').classList.toggle('nudge', on === 'mail');
+    this.el('punch').classList.toggle('nudge', on === 'answer');
     skillBtn.classList.toggle('nudge', on === 'skill');
-    for (const el of this.slotEls) el.classList.toggle('nudge', on === 'mail' ? el.dataset.id === 'shot' : on === 'skill' && el.dataset.id === first.id);
+    for (const el of this.slotEls) el.classList.toggle('nudge', on === 'answer' ? el.dataset.id === 'melee' : on === 'mail' ? el.dataset.id === 'shot' : on === 'skill' && el.dataset.id === first.id);
   }
 }

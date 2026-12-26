@@ -44,7 +44,7 @@ export function buildReview(g, kind) {
 const article = (n) => (n.startsWith('The ') ? 'the ' + n.slice(4) : n.startsWith('Unclear') ? n : `${/^[AEIOU]/.test(n) ? 'an' : 'a'} ${n}`);
 
 export function reviewText(d) {
-  const how = d.won ? 'Defeated the Chief Vision Officer.' : d.killer ? `Burned out by ${article(d.killer)}.` : 'Missed the quarter.';
+  const how = d.won ? 'Convinced the Chief Vision Officer.' : d.killer ? `Burned out by ${article(d.killer)}.` : 'Missed the quarter.';
   return `My performance review is in: ${d.title}, ${fmtSV(d.sv)} of Shareholder Value. ${how}\nRating: "${d.rating}". Can you outperform me?`;
 }
 

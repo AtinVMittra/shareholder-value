@@ -29,14 +29,14 @@ export function boxGeo(w, h, d) {
 }
 
 // An office sign that always faces the camera.
-export function makeLabel(text, scale = 0.7) {
+export function makeLabel(text, scale = 0.7, paper = '#f7f5ee', ink = '#17201e') {
   const c = document.createElement('canvas'), ctx = c.getContext('2d'), f = `600 60px ${FONT}`;
   ctx.font = f;
   const w = (c.width = Math.ceil(ctx.measureText(text).width) + 56), h = (c.height = 96);
   ctx.font = f;
-  ctx.fillStyle = '#f7f5ee';
+  ctx.fillStyle = paper;
   ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = '#17201e';
+  ctx.fillStyle = ink;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
   ctx.fillText(text, w / 2, h / 2 + 3);

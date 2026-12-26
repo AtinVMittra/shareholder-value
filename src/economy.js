@@ -4,14 +4,15 @@ import { fmtSV } from './util.js';
 import { zoneAt } from './world/office.js';
 import { RANKS } from './data/quips.js';
 
-const QUARTER_SECONDS = 5 * 60;
-const EXTENSION = 30; // seconds added by each promotion
+const QUARTER_SECONDS = 4 * 60;
+const EXTENSION = 20; // seconds added by each promotion
 const NEXT_QUARTER_SECONDS = 4 * 60;
-const BASE_PAY = 0.4; // tuned with bots so $1B takes most of a quarter
+const BASE_PAY = 0.17; // tuned with bots so each floor takes well under a minute
 export const COMBO_MAX = 20; // points of Synergy that count, 10% each
 const COMBO_CALLS = { 10: 'Leveraged', 20: 'Peak synergy' };
 export const QUARTERS = ['Q4', 'Q1', 'Q2', 'Q3'];
 const MAX_TICKET_MESHES = 28;
+const FLOORS = 5;
 
 // Shareholder Value, promotions, the ticket backlog and the quarter timer.
 export class Economy {
@@ -28,7 +29,7 @@ export class Economy {
     this.target = RANKS.at(-1).at; // what this quarter has to reach
     this.start = 0; // Shareholder Value when this quarter began
     this.bonus = 0;
-    this.frozen = false; // true during the Earnings Call: nothing pays until it is over
+    this.paid = {}; // how often each kind of win has been explained
     this.combo = 0;
     this.comboT = 0;
     this.bestCombo = 0;
@@ -87,7 +88,12 @@ export class Economy {
     return { sv, bonus, gambled, total: gambled ? Math.floor(sv / 2) : sv + bonus };
   }
 
-  // The boss is beaten: bank the bonus, then ask whether to stop here.
+  // Which floor you work on: one per promotion, and round again in the quarters after that.
+  floor() {
+    return this.quarter ? (this.quarter - 1) % FLOORS : Math.min(this.rank, FLOORS - 1);
+  }
+
+  // The last boss is convinced: bank the bonus, then ask whether to stop here.
   bossDown() {
     this.survived++;
     this.lastBonus = 500 * 2 ** this.quarter + Math.floor(this.timeLeft / 5);
@@ -98,24 +104,21 @@ export class Economy {
   nextQuarter() {
     const g = this.g;
     this.quarter++;
-    this.frozen = false;
     this.start = this.sv;
     this.target = Math.round(this.sv) + 1500 * this.quarter;
     this.timeLeft = NEXT_QUARTER_SECONDS;
-    g.player.heal(60);
-    g.spawn('reorg', 15, -20);
     g.perks.offer({ kicker: `${this.quarterName()} starts now`, title: `Reach ${fmtSV(this.target)}` });
+    g.perks.open();
   }
 
   quarterName() {
     return QUARTERS[this.quarter % 4];
   }
 
-  // The next milestone, for the badge and the end screen: { from, at, title }.
+  // The next review: { from, at, title }.
   next() {
     const r = RANKS[this.rank + 1];
-    if (r) return { from: RANKS[this.rank].at, at: r.at, title: r.title };
-    return this.frozen ? null : { from: this.start, at: this.target, title: `the ${this.quarterName()} target` };
+    return r ? { from: RANKS[this.rank].at, at: r.at, title: r.title } : { from: this.start, at: this.target, title: `the ${this.quarterName()} target` };
   }
 
   addBacklog(n) {
@@ -131,39 +134,41 @@ export class Economy {
     this.tickets.push({ mesh, x: pt.x, z: pt.z, t: Math.random() * 6 });
   }
 
-  addSV(v, pos) {
-    if (this.frozen) return; // otherwise you could farm the leaderboard instead of facing the boss
+  // `why` is what the money was for. It is spelled out the first few times.
+  addSV(v, pos, why) {
+    if (this.g.meeting) return;
     this.sv += v;
-    if (pos) this.g.hud.float(pos, '+' + fmtSV(v), 'good');
-    while (this.rank < RANKS.length - 1 && this.sv >= RANKS[this.rank + 1].at) this.promote();
-    if (this.rank === RANKS.length - 1 && !this.frozen && this.sv >= this.target) this.earningsCall();
+    if (pos) {
+      const told = why && (this.paid[why] = (this.paid[why] || 0) + 1) <= 3;
+      this.g.hud.float(pos, `${told ? `${why} ` : ''}+${fmtSV(v)}`, 'good');
+    }
+    if (this.sv >= this.next().at) this.g.due = 'review'; // enough to show for yourself: your boss would like a word
+  }
+
+  // The review went well.
+  reviewed() {
+    if (this.quarter) return this.bossDown();
+    this.promote();
+    if (this.rank === RANKS.length - 1) return this.bossDown();
+    this.g.perks.open();
   }
 
   promote() {
-    const g = this.g;
-    this.rank++;
-    const r = RANKS[this.rank];
+    const g = this.g, r = RANKS[++this.rank];
     this.marks.push(Math.round(g.player.burnout));
     g.perks.onPromotion();
+    g.player.dress(this.rank);
     g.audio.sfx('promo');
-    g.hud.callout('Promoted');
-    if (this.rank < RANKS.length - 1) {
-      this.timeLeft += EXTENSION;
-      g.hud.clockNote(`+${EXTENSION}s`);
-    }
+    if (this.rank === RANKS.length - 1) return;
+    this.timeLeft += EXTENSION;
     // The first and third promotions teach a skill, the others give a perk.
     g.perks.offer({ kicker: 'Promoted to', title: r.title, skill: this.rank === 1 || this.rank === 3 });
-    g.world.unlock(this.rank);
-    if (this.rank === 1) g.spawn('reorg', 15, -20);
-    if (this.rank === 3) g.spawn('legacy', 45, 22);
   }
 
-  // The target is met: the money stops and the boss is waiting.
-  earningsCall() {
-    this.frozen = true;
-    this.g.spawn('cvo', 50, -20);
-    this.g.player.heal(100); // a clean slate for the hardest fight
-    this.g.hud.callout('Earnings call');
+  // Tickets are left on the desk during a review, and turn up again on the next floor.
+  clearTickets() {
+    for (const t of this.tickets) this.g.scene.remove(t.mesh);
+    this.tickets = [];
   }
 
   closeTicket(i) {
@@ -173,7 +178,7 @@ export class Economy {
     this.tickets.splice(i, 1);
     this.backlog--;
     this.closed++;
-    this.addSV(2 * this.mult() * g.perks.ticketMult(), t.mesh.position);
+    this.addSV(2 * this.mult() * g.perks.ticketMult(), t.mesh.position, 'Ticket closed');
     this.comboUp();
     g.perks.onTicket();
     // The joke: finishing work creates more work.
@@ -185,13 +190,12 @@ export class Economy {
 
   update(dt) {
     const g = this.g, p = g.player.pos;
+    if (g.meeting) return; // the clock stops for a review
     if (this.combo && (this.comboT -= dt) <= 0) this.combo = 0;
-    if (!this.frozen) {
-      this.timeLeft -= dt;
-      if (this.timeLeft <= 0) {
-        this.timeLeft = 0;
-        g.end('missed');
-      }
+    this.timeLeft -= dt;
+    if (this.timeLeft <= 0) {
+      this.timeLeft = 0;
+      return g.end('missed');
     }
     this.histT += dt;
     if (this.histT > 1) {

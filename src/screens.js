@@ -220,8 +220,8 @@ export class Screens {
     this.kind = 'offer';
     const e = this.g.economy, now = (this.offered = e.score('win').total), target = Math.round(e.sv) + 1500 * (e.quarter + 1);
     this.show(`<h1>Quarter survived</h1><div class="choices">
-      <div><h2>Take the package</h2><p class="amount">${fmtNum(now)}</p><p>Guaranteed.</p><button class="btn" data-act="cashout">Cash out</button></div>
-      <div><h2>Stay one more quarter</h2><p class="amount">+${fmtNum(500 * 2 ** (e.quarter + 1))}</p><p>Reach ${fmtSV(target)}. Fail and keep only ${fmtNum(Math.floor(e.sv / 2))}.</p><button class="btn go" data-act="gamble">Risk it</button></div></div>`, 'wide');
+      <div><h2>Take his job</h2><p class="amount">${fmtNum(now)}</p><p>Put on the suit.</p><button class="btn" data-act="cashout">Cash out</button></div>
+      <div><h2>Keep your red</h2><p class="amount">+${fmtNum(500 * 2 ** (e.quarter + 1))}</p><p>One more quarter. Reach ${fmtSV(target)}. Fail and keep only ${fmtNum(Math.floor(e.sv / 2))}.</p><button class="btn go" data-act="gamble">Risk it</button></div></div>`, 'wide');
   }
 
   // --- Tutorial ---
@@ -239,11 +239,11 @@ export class Screens {
     const t = this.g.touch;
     const scene = (dist, ic) => `<div class="scene ${dist}"><i class="guy me"></i><em>${icon(ic)}</em><i class="guy"></i></div>`;
     const tile = (art, what, how) => `<div class="tile"><div class="t-art">${art}</div><b>${what}</b><span>${how}</span></div>`;
-    this.show(`<div class="how"><div class="tiles">
+    this.show(`<div class="how"><h2>Get rid of problems to raise shareholder value. Then convince your boss it was enough.</h2><div class="tiles">
       ${tile(t ? '<div class="mock-stick"><i>▲</i><i>▼</i><i>◀</i><i>▶</i><div class="knob"></div></div>' : '<div class="keys"><kbd>W</kbd><div><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div></div>', 'Move', t ? 'Left thumb' : 'W A S D')}
       ${tile(scene('close', 'no'), 'Close: Hard No', t ? 'Hold the hand' : 'Hold left click')}
       ${tile(scene('far', 'mail'), 'Far: Reply-All', t ? 'Hold the envelope' : 'Hold right click')}
-      ${tile(`<div class="burn-art"><div class="bar burn"><div></div></div>${icon('espresso')}</div>`, 'Burning out?', 'Find coffee')}
+      ${tile(`<div class="burn-art"><div class="bar burn"><div></div></div>${icon('espresso')}</div>`, 'Burnout', 'Hits fill it. Coffee empties it.')}
       </div><button class="btn go" data-act="how">${then === 'start' ? 'Start working' : 'Got it'}</button></div>`, 'wide');
   }
 

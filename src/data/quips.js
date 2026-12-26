@@ -46,28 +46,17 @@ export const Q = {
   auditor: ['Badge, please.', 'You badged in at 9:01.', 'Coffee-badging is a crime.', 'I will wait while you find it.', 'Your presence is being measured.'],
   calibrator: ['We can only have one Exceeds.', 'Let us level-set on levels.', 'You are a strong Meets.', 'It is a curve. You are under it.'],
   aibot: ['Scheduling a meeting about that.', 'I have automated your lunch break.', 'Summarizing your summary.'],
-  reorg: [
-    'Change is our only constant.',
-    'We are flattening the org. Vertically.',
-    'Your team is now a tribe inside a squad inside a guild.',
-    'Think of it as an opportunity.',
-  ],
-  legacy: [
-    'UPTIME: 9 YEARS. DOCUMENTATION: NONE.',
-    'DO NOT TOUCH. NOBODY KNOWS WHY THIS WORKS.',
-    'THE ONE PERSON WHO UNDERSTOOD ME LEFT IN 2019.',
-  ],
-  cvo: [
-    'We are a family. A family with quarterly targets.',
-    'I had a vision on my retreat.',
-    'Do more with less. Then do more with that.',
-    'This is not a layoff. It is a talent rebalancing.',
-  ],
-  cvoPhases: [
-    { title: 'AI-first pivot' },
-    { title: 'Return-to-office mandate' },
-    { title: 'Synergy overdrive' },
-  ],
+  // Performance reviews: what each reviewer throws at you. Two or three words, they are read in flight.
+  feedback: {
+    reorg: ['Not aligned', 'Wrong team', 'Be more agile', 'Role unclear', 'Off strategy'],
+    meeting: ['You were on mute', 'Where is the deck?', 'Missing context', 'Not on the agenda'],
+    people: ['Smile more', 'Low energy', 'Not a culture fit', 'Skipped karaoke'],
+    legacy: ['ERROR 500', 'ACCESS DENIED', 'NOT DOCUMENTED', 'TRY AGAIN'],
+    cvo: ['Think bigger', 'Why not 10x?', 'Not visionary', 'No wow factor', 'Do more with less'],
+  },
+  replies: ['Already done', 'See page 4', 'You approved it', 'As discussed', 'Up 40%', 'It shipped'],
+  swayed: ['Hm. Go on.', 'Fair point.'],
+  cvoPhases: ['Think bigger', 'Do more with less'],
   ally: ['On it!', 'Happy to take that off your plate.', 'I will circle back with myself.'],
 };
 

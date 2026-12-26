@@ -34,6 +34,7 @@ export class Player {
     this.group = h.group;
     this.mats = h.mats;
     this.parts = h.parts;
+    this.dress(g.economy?.rank || 0);
     // Company lanyard
     const lan = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.05), new THREE.MeshLambertMaterial({ color: 0xffffff }));
     lan.position.set(0.15, 1.3, 0.28);
@@ -49,6 +50,44 @@ export class Player {
     this.shield.visible = false;
     this.group.add(this.shield);
     g.scene.add(this.group);
+  }
+
+  // Every promotion swaps a piece of your red for the suit: trousers, one sleeve, the other, then a collar and tie.
+  dress(rank) {
+    const suit = (part) => part.traverse((o) => {
+      if (!o.isMesh) return;
+      o.material = new THREE.MeshLambertMaterial({ color: C.suit, flatShading: true });
+      this.mats.push(o.material);
+    });
+    const { legL, legR, armL, armR } = this.parts;
+    const steps = [[legL, legR], [armL], [armR]];
+    for (this.worn ||= 0; this.worn < Math.min(rank, 3); this.worn++) steps[this.worn].forEach(suit);
+    if (rank >= 4 && !this.tie) {
+      this.tie = true;
+      for (const [w, h, d, c, y, z] of [[0.24, 0.42, 0.04, C.white, 1.53, 0.26], [0.08, 0.5, 0.05, C.suit, 1.47, 0.28]]) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c }));
+        m.position.set(0, y, z);
+        this.group.add(m);
+      }
+    }
+    // The whole suit, once you take the job.
+    if (rank > 5) for (const m of this.mats) if (m.color.getHex() === C.you) m.color.setHex(C.suit);
+    this.op = this.tint = null;
+  }
+
+  // Stand still where you are, for the camera.
+  settle() {
+    this.slowT = this.stunT = this.invisT = this.shieldT = this.dashT = 0;
+    this.shield.visible = false;
+    for (const m of this.mats) {
+      m.emissive.setHex(0);
+      m.opacity = 1;
+      m.transparent = false;
+    }
+    this.op = this.tint = null;
+    this.group.position.copy(this.pos);
+    this.group.rotation.y = Math.atan2(this.facing.x, this.facing.z);
+    animateWalk(this.parts, 0, false);
   }
 
   // Take Burnout damage, with an optional status effect.
@@ -68,6 +107,7 @@ export class Player {
     this.sinceHit = 0;
     this.g.shake = Math.max(this.g.shake, 0.25);
     this.g.audio.sfx('hurt');
+    this.tellOnce('hurt', 'Burnout');
     this.g.economy.comboHit();
     this.g.hud.jolt();
     if (effect === 'slow' && !this.g.perks.has('walking')) {
@@ -252,8 +292,10 @@ export class Player {
       moving = true;
     }
     resolveCircle(this.pos, this.radius, g.world.colliders);
-    this.pos.x = Math.max(-59, Math.min(59, this.pos.x));
-    this.pos.z = Math.max(-39, Math.min(39, this.pos.z));
+    // Nothing may push or lunge you out of the room you are in.
+    const r = g.bounds();
+    this.pos.x = Math.max(r.minX + 1, Math.min(r.maxX - 1, this.pos.x));
+    this.pos.z = Math.max(r.minZ + 1, Math.min(r.maxZ - 1, this.pos.z));
 
     if (this.stunT <= 0) this.attack();
 

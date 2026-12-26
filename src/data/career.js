@@ -24,10 +24,10 @@ export const HATS = [
 // `test(g, ended)` runs about once a second, and once more when a run ends (`ended` is how).
 export const GOALS = [
   { id: 'probation', name: 'Complete Probation', text: 'Finish a run. Any run.', job: 'remote', test: (g, ended) => !!ended },
-  { id: 'reorg', name: 'Restructure the Restructurer', text: 'Defeat the Reorg Consultant.', job: 'consultant', test: (g) => g.stats.reorg },
-  { id: 'sunset', name: 'Sunset the Platform', text: 'Defeat the Legacy System.', job: 'oncall', test: (g) => g.stats.legacy },
+  { id: 'reorg', name: 'Restructure the Restructurer', text: 'Convince the Reorg Consultant.', job: 'consultant', test: (g) => !!g.stats.reorg },
+  { id: 'sunset', name: 'Sunset the Platform', text: 'Convince the Legacy System.', job: 'oncall', test: (g) => !!g.stats.legacy },
   { id: 'people', name: 'People Person', text: 'Defeat 250 stakeholders in total.', job: 'manager', count: (c) => [c.kills, 250], test: (g) => g.career.data.kills + g.economy.kills >= 250 },
-  { id: 'cashout', name: 'Take the Package', text: 'Beat the Chief Vision Officer and cash out.', job: 'nephew', test: (g, ended) => ended === 'win' },
+  { id: 'cashout', name: 'Take the Package', text: 'Convince the Chief Vision Officer and take his job.', job: 'nephew', test: (g, ended) => ended === 'win' },
   { id: 'synergy', name: 'Peak Synergy', text: 'Reach Synergy ×3.', perk: 'teflon', test: (g) => g.economy.combo >= 20 },
   { id: 'sober', name: 'Decaf', text: 'Reach $250M without coffee.', perk: 'pto', test: (g) => g.economy.sv >= 250 && !g.stats.coffee },
   { id: 'paper', name: 'Paper Trail', text: 'Reach $100M using only Reply-All.', perk: 'firsttouch', test: (g) => g.economy.sv >= 100 && !g.stats.punches },

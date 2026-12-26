@@ -2,7 +2,7 @@
 
 A satirical 3D office action game that runs in the browser. You are a new hire at a 2026 tech company.
 Battle stakeholders, close tickets (which creates more tickets), get promoted, and drive Shareholder Value
-to $1B before the quarter ends. Then face the Chief Vision Officer on the Executive Floor.
+to $1B before the quarter ends. Every floor ends in a performance review: a 1:1 with your boss, who needs convincing.
 
 ## Controls
 
@@ -45,7 +45,7 @@ but landscape is better. Add `?touch` to the URL to force the phone layout on a 
 
 ## A quarter
 
-A quarter is 5 minutes, and each promotion adds 30 seconds. Reach $1B and the Earnings Call starts: the money and the clock stop until you beat the Chief Vision Officer.
+A quarter is 4 minutes, and each promotion adds 20 seconds. Each of the five floors has a target. Reach it and your performance review starts: a 1:1 with that floor's boss, in a separate room, with the clock stopped. They throw feedback at you. Dodge it, email it away, or punch it back, until they are 100% convinced and you are promoted to the next floor. The last review is with the Chief Vision Officer.
 Then you choose: cash out with your bonus, or risk another quarter. Fail that one and you leave with half your Shareholder Value.
 
 - **Synergy**: every defeated stakeholder and closed ticket pays more than the last, up to ×3. It runs out if you slow down, and a hit costs you half of it.
@@ -64,7 +64,7 @@ Standups and challenges use only the perks everybody has. The deals are the same
 
 Every promotion is one quick choice of 3 cards, by click, tap or the 1 to 3 keys. The first and third teach a skill, the others give
 a perk that lasts for the run. Pink slips are strong but come with a catch. Promotions also make you hit harder and shrug off more,
-while stakeholders toughen up with each perk you hold. Beating a mini-boss clears your Burnout.
+while stakeholders toughen up with each perk you hold. Each review starts with a little Burnout taken off.
 
 ## Performance Review
 
@@ -101,7 +101,8 @@ To build it yourself, run `npm run build`. This writes a static site to `dist/` 
 - `src/audio.js`: sound effects and the hold music, all synthesized.
 - `src/fan.js`: the skill fan and its slow motion.
 - `src/economy.js`: Shareholder Value, promotions, the backlog and the quarter timer.
-- `src/world/office.js`: the floor plan and furniture.
+- `src/world/office.js`: the floor plan and furniture. `src/world/rooms.js`: the review rooms.
+- `src/meeting.js`: performance reviews, their entrances and the ending.
 
 ## Leaderboard
 

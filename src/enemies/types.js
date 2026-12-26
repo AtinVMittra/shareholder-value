@@ -17,10 +17,11 @@ function floorRing(r, color) {
   return m;
 }
 
-// The regular stakeholders. `value` is $M of Shareholder Value before the rank multiplier.
+// The regular stakeholders. `value` is $M of Shareholder Value before the rank multiplier, and
+// `win` is what the company just saved.
 export const TYPES = {
   quickask: {
-    name: 'Quick-Ask Colleague', hp: 30, speed: 6.6, contact: 5, value: 3, quips: Q.quickask,
+    name: 'Quick-Ask Colleague', win: 'Favour declined', hp: 30, speed: 6.6, contact: 5, value: 3, quips: Q.quickask,
     // A hoodie, and a coffee that is going to go cold.
     look: person({ collar: false, wear: [[0.74, 0.5, 0.2, HOOD, 0, 1.92, -0.32], [0.6, 0.26, 0.05, HOOD, 0, 1.12, 0.26], [0.18, 0.28, 0.18, C.white, 0, -0.85, 0.16, true]] }),
     onContact(e, g) {
@@ -31,7 +32,7 @@ export const TYPES = {
     },
   },
   evangelist: {
-    name: 'Tool Evangelist', mailMult: 2, hp: 45, speed: 5, keepDist: 11, value: 6, quips: Q.evangelist,
+    name: 'Tool Evangelist', win: 'Tool rejected', mailMult: 2, hp: 45, speed: 5, keepDist: 11, value: 6, quips: Q.evangelist,
     // The vest, and a laptop that is always open.
     look: person({ collar: false, wear: [[1.04, 0.24, 0.66, HOOD, 0, 1.64, 0], [1.04, 0.24, 0.66, HOOD, 0, 1.36, 0], [1.04, 0.24, 0.66, HOOD, 0, 1.08, 0], [0.8, 0.56, 0.06, C.white, 0, 1.5, 0.74], [0.68, 0.44, 0.02, C.screen, 0, 1.5, 0.7, false, true]] }),
     tick(e, g, dt, dist) {
@@ -43,7 +44,7 @@ export const TYPES = {
     },
   },
   process: {
-    name: 'Process Owner', hp: 90, speed: 3.6, contact: 8, value: 8, radius: 0.7, quips: Q.process,
+    name: 'Process Owner', win: 'Form avoided', hp: 90, speed: 3.6, contact: 8, value: 8, radius: 0.7, quips: Q.process,
     // Broad, with a clipboard the size of the process.
     look: person({ scale: 1.2, wide: 1.3, wear: [[0.8, 1.05, 0.06, C.white, 0, 1.25, 0.5]] }),
     tick(e, g, dt, dist) {
@@ -55,7 +56,7 @@ export const TYPES = {
     },
   },
   magnet: {
-    name: 'Meeting Magnet', hp: 60, speed: 4.5, contact: 8, value: 8, quips: Q.magnet,
+    name: 'Meeting Magnet', win: 'Meeting cancelled', hp: 60, speed: 4.5, contact: 8, value: 8, quips: Q.magnet,
     // Stands in the middle of the meeting.
     look: person({ wear: [[0.16, 0.4, 0.34, C.white, -0.36, 2.08, 0], [0.16, 0.4, 0.34, C.white, 0.36, 2.08, 0]] }),
     init(e) {
@@ -76,11 +77,11 @@ export const TYPES = {
   },
   // An AI Agent that works the open-plan floor and is worth something, unlike the boss's.
   agent: {
-    name: 'AI Agent', hp: 20, speed: 8, contact: 4, value: 2.5, radius: 0.45, quips: Q.aibot, height: 2.2,
+    name: 'AI Agent', win: 'Agent unplugged', hp: 20, speed: 8, contact: 4, value: 2.5, radius: 0.45, quips: Q.aibot, height: 2.2,
     look: bot,
   },
   auditor: {
-    name: 'Badge Auditor', hp: 80, speed: 4.2, contact: 7, value: 9, radius: 0.7, quips: Q.auditor, audits: 8,
+    name: 'Badge Auditor', win: 'Audit dodged', hp: 80, speed: 4.2, contact: 7, value: 9, radius: 0.7, quips: Q.auditor, audits: 8,
     // A peaked cap and an enormous badge.
     look: person({ scale: 1.12, wear: [[0.74, 0.2, 0.74, C.white, 0, 2.5, 0], [0.7, 0.07, 0.3, C.suit, 0, 2.42, 0.46], [0.4, 0.52, 0.05, C.white, 0, 0.98, 0.29]] }),
     init(e) {
@@ -89,7 +90,7 @@ export const TYPES = {
     },
   },
   calibrator: {
-    name: 'Calibrator', hp: 55, speed: 4.4, keepDist: 13, contact: 4, value: 11, quips: Q.calibrator,
+    name: 'Calibrator', win: 'Curve ignored', hp: 55, speed: 4.4, keepDist: 13, contact: 4, value: 11, quips: Q.calibrator,
     // Carries a ruler taller than they are.
     look: person({ wear: [[0.16, 3.3, 0.06, C.white, 0.1, -0.45, 0.2, true]] }),
     tick(e, g) {
@@ -126,7 +127,6 @@ export class Spawner {
     const crowded = g.perks.has('openoffice');
     this.t = Math.max(1.2, 4.5 - eco.backlog * 0.1 - eco.rank * 0.3) * (crowded ? 0.6 : 1) * (pol.spawn || 1);
     const zn = zoneAt(g.player.pos.x, g.player.pos.z);
-    if (zn.id === 'exec' && eco.frozen) return; // the boss brings his own people
     let alive = 0;
     for (const e of g.enemies) if (!e.cfg.boss && !e.ally) alive++;
     const cap = Math.min(16, 5 + eco.rank * 2 + Math.floor(eco.backlog / 6)) + (crowded ? 5 : 0) + (pol.cap || 0);
@@ -141,7 +141,7 @@ export class Spawner {
     for (let i = 0; i < 12; i++) {
       const pt = g.world.randomFreePoint(zn);
       const d = Math.hypot(pt.x - g.player.pos.x, pt.z - g.player.pos.z);
-      if (d > 14 && d < 36) {
+      if (d > 11 && d < 36) {
         g.spawn(type, pt.x, pt.z);
         return;
       }

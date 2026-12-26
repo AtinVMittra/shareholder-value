@@ -3,7 +3,10 @@ import '@fontsource-variable/libre-franklin/wght.css';
 import './styles.css';
 import { Stage } from './stage.js';
 import { C, CARPET } from './palette.js';
-import { buildOffice, zoneAt } from './world/office.js';
+import { buildOffice, ZONES } from './world/office.js';
+import { AT, HALF } from './world/rooms.js';
+import { Meeting } from './meeting.js';
+import { fmtSV } from './util.js';
 import { Player } from './player.js';
 import { Combat } from './combat.js';
 import { Economy } from './economy.js';
@@ -40,6 +43,7 @@ document.getElementById('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(CARPET.pit.css);
+scene.fog = new THREE.Fog(CARPET.pit.css, 200, 300); // only review rooms are far enough across to show it
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 300);
 // Late afternoon, always. Long shadows do the decorating.
 scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b4aa, 1.9));
@@ -58,7 +62,9 @@ const stage = new Stage(scene);
 const g = {
   scene: null, // everything belonging to the current run; swapped for a new one on restart
   camera, renderer,
-  state: 'title', // title | play | paused | draft | offer | over
+  state: 'title', // title | play | cine | paused | draft | offer | over
+  meeting: null, // the performance review you are in
+  due: null, // 'review' or 'won': what happens at the end of this step
   hitStop: 0,
   time: 0,
   timeScale: 1,
@@ -99,6 +105,8 @@ g.setUp = (run) => {
   g.run = run;
   g.stats = { punches: 0, coffee: 0 };
   Object.assign(g, { enemies: [], zone: null, time: 0, timeScale: 1, shake: 0, hitStop: 0, checkT: 0 });
+  g.meeting = g.due = null;
+  g.hud.cine(null);
   g.career.fresh = [];
   g.world = buildOffice(g.scene);
   g.combat = new Combat(g);
@@ -107,10 +115,47 @@ g.setUp = (run) => {
   g.skills = new Skills(g);
   g.perks = new Perks(g);
   g.spawner = new Spawner(g);
+  g.zone = ZONES[0];
+  g.air(CARPET.pit.css);
   stage.cast(run.job.look, g.career.hat);
   g.hud.resetRun();
   camTarget.copy(g.player.pos);
   if (run.policy?.noCoffee) for (const c of g.world.coffee) c.light.material.emissive.setHex(0);
+};
+// The colour of the distance, and how soon you see it.
+g.air = (css, near = 200, far = 300) => {
+  scene.background.set(css);
+  scene.fog.color.set(css);
+  Object.assign(scene.fog, { near, far });
+};
+// The room you are allowed to be in.
+const review = { minX: AT - HALF.x - 1, maxX: AT + HALF.x + 1, minZ: -HALF.z - 1, maxZ: HALF.z + 1 };
+g.bounds = () => (g.meeting ? review : g.zone);
+// A promotion always means another floor.
+g.moving = () => g.zone !== ZONES[g.economy.floor()] || !!g.meeting;
+g.toFloor = () => {
+  const n = g.economy.floor(), p = g.player;
+  g.zone = ZONES[n];
+  p.pos.set(g.zone.start[0], 0, g.zone.start[1]);
+  g.enemies.filter((e) => !e.cfg.permanent).forEach((e) => e.retire());
+  g.enemies = g.enemies.filter((e) => !e.dead);
+  g.economy.clearTickets();
+  g.meeting?.leave();
+  g.meeting = null;
+  g.due = null;
+  p.settle();
+  p.hitCd = 1.5;
+  camTarget.copy(p.pos);
+  g.air(CARPET[g.zone.id].css);
+  g.hud.hideScreen();
+  g.state = 'play';
+  ride();
+};
+// The lift doors say where you are and what is expected. The floor waits until they open.
+let hold = 0;
+const ride = () => {
+  g.hud.openDoors(`Floor ${g.economy.floor() + 1}`, `Deliver ${fmtSV(g.economy.next().at).replace(/\.0+(?=[MB])/, '')}`);
+  hold = 0.95;
 };
 g.registry = { ...TYPES, ...BOSSES };
 g.spawn = (type, x, z) => {
@@ -126,12 +171,15 @@ g.snapshot = (w, h, kind) => {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  const air = [`#${scene.background.getHexString()}`, scene.fog.near, scene.fog.far];
+  g.air(CARPET.pit.css);
   stage.setEnding(kind);
   setView(true);
   look(0, 0, 0, 16.5, 0.6);
   renderer.render(scene, camera);
   canvas.getContext('2d').drawImage(renderer.domElement, 0, 0);
   stage.reset();
+  g.air(...air);
   renderer.setPixelRatio(ratio);
   resize();
   return canvas;
@@ -177,11 +225,14 @@ g.start = () => {
   g.state = 'play';
   stage.reset();
   g.hud.hideScreen();
-  g.hud.openDoors();
   const { job, policy } = g.run;
   if (job.skill) g.skills.unlock(job.skill);
   for (const id of [job.perk, policy?.perk]) if (id) g.perks.grant(PERKS.find((p) => p.id === id));
-  if (job.sv) g.economy.addSV(job.sv);
+  if (!job.sv) return ride();
+  // Some people skip the first floor.
+  g.economy.sv = job.sv;
+  g.economy.promote();
+  g.perks.open();
 };
 g.hud.on.start = () => g.start();
 const startWith = (run) => {
@@ -209,11 +260,13 @@ g.hud.on.home = () => {
   g.state = 'title';
   g.hud.showTitle();
 };
-g.hud.on.cashout = () => g.state === 'offer' && g.end('win');
+g.hud.on.cashout = () => {
+  if (g.state !== 'offer') return;
+  g.hud.hideScreen();
+  g.meeting.ending(() => g.end('win'));
+};
 g.hud.on.gamble = () => {
   if (g.state !== 'offer') return;
-  g.state = 'play';
-  g.hud.hideScreen();
   g.economy.nextQuarter();
 };
 g.hud.on.resume = () => {
@@ -237,6 +290,7 @@ addEventListener('keydown', (e) => {
   if (['Tab', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   if (e.code === 'KeyM') g.audio.toggle('all');
+  if (g.state === 'cine') return g.meeting.skip();
   if (g.state === 'title') {
     if (e.code === 'Enter') g.hud.onEnter();
   } else if (g.state === 'play') {
@@ -262,6 +316,7 @@ addEventListener('keyup', (e) => {
 addEventListener('blur', () => g.clearInput());
 // Switch between the phone and desktop layouts depending on what the player is actually using.
 addEventListener('pointerdown', (e) => {
+  if (g.state === 'cine') g.meeting.skip();
   if (g.forceTouch) return;
   const t = e.pointerType === 'touch';
   if (t !== g.touch) {
@@ -287,6 +342,7 @@ function resize() {
 addEventListener('resize', resize);
 
 // --- Per-frame update ---
+const aim = new THREE.Vector3();
 const raycaster = new THREE.Raycaster();
 const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
@@ -299,6 +355,18 @@ function look(x, z, yaw, dist, drop, sx = 0, sz = 0) {
   sun.target.position.set(x, 0, z);
 }
 
+// The camera during an entrance: a place, a point to look at, and a lens.
+g.film = (x, y, z, tx, ty, tz, fov) => {
+  if (camera.fov !== fov) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
+  camera.position.set(x, y, z);
+  camera.lookAt(tx, ty, tz);
+  sun.position.set(AT - 42, 20, 16);
+  sun.target.position.set(AT, 0, 0);
+};
+
 function setView(onStage) {
   stage.group.visible = onStage;
   g.scene.visible = !onStage;
@@ -306,7 +374,15 @@ function setView(onStage) {
 
 function updateCamera(dt) {
   const p = g.player.pos;
-  camTarget.lerp(p, Math.min(1, dt * 8));
+  if (camera.fov !== 50) {
+    camera.fov = 50;
+    camera.updateProjectionMatrix();
+  }
+  // In a review, lean towards the other person so you can both be seen.
+  const boss = g.meeting?.boss;
+  if (boss) aim.set(p.x + Math.max(-3, Math.min(3, (boss.pos.x - p.x) * 0.3)), 0, p.z + Math.max(-7, Math.min(5, (boss.pos.z - p.z) * (innerWidth > innerHeight ? 0.6 : 0.42))));
+  else aim.copy(p);
+  camTarget.lerp(aim, Math.min(1, dt * 8));
   let sx = 0, sz = 0;
   if (g.shake > 0) {
     g.shake -= dt;
@@ -321,11 +397,12 @@ function updateCamera(dt) {
 function update(dt) {
   g.time += dt;
   const k = g.input.keys;
-  g.camYaw += ((k.has('ArrowLeft') ? 1 : 0) - (k.has('ArrowRight') ? 1 : 0)) * 1.8 * dt;
+  if (!g.meeting) g.camYaw += ((k.has('ArrowLeft') ? 1 : 0) - (k.has('ArrowRight') ? 1 : 0)) * 1.8 * dt;
   g.skills.update(dt);
   const edt = dt * g.timeScale; // stakeholders slow down during Strategic Pause
   g.player.update(dt);
-  g.spawner.update(edt);
+  if (g.meeting) g.meeting.update(edt);
+  else g.spawner.update(edt);
   for (const e of g.enemies) e.update(edt);
 
   // Keep stakeholders from stacking on top of each other.
@@ -381,16 +458,20 @@ function update(dt) {
       g.audio.sfx('promo');
     }
   }
-  const zn = zoneAt(p.pos.x, p.pos.z);
-  if (zn !== g.zone) {
-    g.zone = zn;
-  }
   g.checkT -= dt;
   if (g.checkT <= 0) {
     g.checkT = 1;
     g.career.check(g);
   }
   g.world.leds.material.emissiveIntensity = 0.55 + 0.45 * Math.sin(g.time * 7);
+
+  // Rooms change only between steps, never in the middle of one.
+  const due = g.state === 'play' && g.due;
+  g.due = null;
+  if (due === 'review' && !g.meeting) {
+    g.meeting = new Meeting(g, g.economy.floor());
+    g.meeting.start();
+  } else if (due === 'won') g.meeting.won();
 }
 
 g.step = update; // lets tests advance the game deterministically
@@ -401,6 +482,7 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
   if (g.hitStop > 0) g.hitStop -= dt; // a frozen instant that makes big hits land
+  else if (hold > 0) hold -= dt;
   else if (g.state === 'play') {
     g.fan.update(dt);
     update(dt * g.fan.speed); // everything slows together, you included
@@ -410,10 +492,11 @@ function frame(now) {
   if (title) {
     stage.update(dt, now / 1000, g.touch ? null : g.input.ndc.x);
     look(0, 0, 0, camera.aspect < 1 ? 28 : 23, camera.aspect < 1 ? -3 : 0);
-  } else updateCamera(dt);
+  } else if (g.state === 'cine') g.meeting.cine(dt);
+  else if (g.state !== 'over') updateCamera(dt);
   if (!title) g.hud.update(dt);
   const heat = g.economy.combo;
-  g.audio.update(g.state !== 'play' ? 0 : heat >= 15 || (g.economy.frozen && g.enemies.some((e) => e.cfg.boss && e.awake)) ? 3 : heat >= 7 ? 2 : 1, g.fan.isOpen);
+  g.audio.update(g.state !== 'play' ? 0 : heat >= 15 || g.meeting ? 3 : heat >= 7 ? 2 : 1, g.fan.isOpen);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);

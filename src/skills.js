@@ -56,6 +56,11 @@ export class Skills {
     }
   }
 
+  endPause() {
+    this.pauseT = 0;
+    this.g.timeScale = 1;
+  }
+
   // Tell the player why nothing happened, without spamming while the button is mashed.
   note(s, text) {
     if (this.noteT[s.id] > 0) return;
@@ -94,6 +99,7 @@ export class Skills {
       }
       if (!target) {
         // Nothing to delegate to: no cooldown is spent.
+        if (g.meeting && !(this.noteT[s.id] > 0)) g.hud.float(p.pos, 'Nobody to delegate to', 'bad');
         this.noteT[s.id] = 1.2;
         return false;
       }

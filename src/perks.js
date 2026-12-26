@@ -106,6 +106,7 @@ export class Perks {
     this.hand = [];
     this.mode = 'perk';
     if (this.queue.length) return this.open();
+    if (g.moving()) return g.toFloor();
     g.state = 'play';
     g.hud.hideScreen();
     g.player.hitCd = Math.max(g.player.hitCd, 1); // a second to find your feet again
@@ -142,9 +143,10 @@ export class Perks {
     return (this.has('walking') ? 1.2 : 1) * (this.has('alwayson') ? 1.25 : 1);
   }
 
+  // Feedback hurts more than a stakeholder does.
   hurtMult() {
     const { run, economy } = this.g;
-    return 0.93 ** economy.rank * (1 + this.owned.length * 0.06) * (1 + economy.quarter * 0.2) * (run.job.hurt || 1) * (this.has('headphones') ? 0.7 : 1) * (this.has('alwayson') ? 1.35 : 1);
+    return (this.g.meeting ? 1.5 : 1) * 0.93 ** economy.rank * (1 + this.owned.length * 0.06) * (1 + economy.quarter * 0.2) * (run.job.hurt || 1) * (this.has('headphones') ? 0.7 : 1) * (this.has('alwayson') ? 1.35 : 1);
   }
 
   cooldown(cd) {

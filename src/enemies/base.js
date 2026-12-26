@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { makeHumanoid, animateWalk, resolveCircle, pick, rand } from '../util.js';
-import { zoneAt, navDoor } from '../world/office.js';
 import { Q } from '../data/quips.js';
 import { C } from '../palette.js';
 
@@ -33,7 +32,8 @@ export class Enemy {
     this.ally = false;
     this.allyT = 0;
     this.dead = false;
-    this.awake = !cfg.boss;
+    this.awake = true;
+    this.extra = built.extra;
     this.animT = rand(0, 6);
     this.side = { x: 0, z: 0 };
     this.sideT = 0;
@@ -93,16 +93,15 @@ export class Enemy {
     if (this.dead) return;
     this.dead = true;
     const g = this.g;
+    g.economy.kills++;
+    if (this.cfg.boss) return (g.due = 'won'); // convinced: they stay standing (see meeting.js)
     g.scene.remove(this.group);
     for (const m of this.mats) m.dispose();
-    const v = this.cfg.value * (this.cfg.boss ? 1 : g.economy.mult() * g.perks.killMult()) * (this.ally ? 0.5 : 1);
-    if (v > 0) g.economy.addSV(v, this.pos);
-    g.economy.kills++;
+    const v = this.cfg.value * g.economy.mult() * g.perks.killMult() * (this.ally ? 0.5 : 1);
+    if (v > 0) g.economy.addSV(v, this.pos, this.cfg.win);
     if (!this.ally) g.economy.comboUp();
-    if (this.cfg.boss) g.hitStop = 0.12;
-    g.combat.papers(this.pos, this.cfg.boss ? 26 : 7);
+    g.combat.papers(this.pos, 7);
     g.audio.sfx('kill');
-    this.cfg.onDeath?.(this, g);
     g.perks.onKill(this);
   }
 
@@ -151,28 +150,10 @@ export class Enemy {
     const dist = Math.hypot(dx, dz) || 0.001;
     this.dir.set(dx / dist, 0, dz / dist);
 
-    // Bosses wait in their zone until you walk in.
-    if (!this.awake) {
-      if (zoneAt(p.pos.x, p.pos.z) === zoneAt(pos.x, pos.z) && dist < (cfg.aggro || 30)) {
-        this.awake = true;
-        cfg.onWake?.(this, g);
-      } else {
-        return;
-      }
-    }
-
     let moving = false;
     if (!cfg.fixed) {
       let mx = this.dir.x, mz = this.dir.z, want = true;
-      const myZone = zoneAt(pos.x, pos.z), tz = zoneAt(tpos.x, tpos.z);
-      if (myZone !== tz) {
-        const d = navDoor(myZone.id, tz.id);
-        if (d) {
-          const l = Math.hypot(d.x - pos.x, d.z - pos.z) || 1;
-          mx = (d.x - pos.x) / l;
-          mz = (d.z - pos.z) / l;
-        }
-      } else if (cfg.keepDist && target === p) {
+      if (cfg.keepDist && target === p) {
         if (dist < cfg.keepDist * 0.6) { mx = -mx; mz = -mz; }
         else if (dist < cfg.keepDist) want = false;
       } else if (dist < this.radius + 0.9) {
@@ -229,6 +210,7 @@ export class Enemy {
     if (!cfg.fixed) this.group.rotation.y = Math.atan2(this.dir.x, this.dir.z);
     this.animT += dt;
     if (this.parts) animateWalk(this.parts, this.animT, moving);
+    if (this.armsUp) this.parts.armL.rotation.x = this.parts.armR.rotation.x = -1.6;
     // Flatten for a moment when hit.
     if (this.squash > 0) {
       this.squash = Math.max(0, this.squash - dt * 6);
